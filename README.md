@@ -7,7 +7,7 @@ Static gaming utilities hosted by GitHub Pages.
 A browser-only Grand Exchange market viewer. No backend, database, accounts, API keys, or build step.
 
 - Free-to-play filter enabled by default; members toggle, text search, sortable prices and buy limits.
-- Bulk OSRS Wiki v2 mapping and latest price requests; 60-second refresh while visible, with retry cooldown and local browser cache.
+- Bulk OSRS Wiki v2 mapping and latest price requests; 30-second refresh while visible, with retry cooldown and local browser cache.
 - Price timestamps represent observed trades, not guaranteed executable prices. Missing data is shown as unavailable.
 - Source: [OSRS Wiki real-time prices](https://oldschool.runescape.wiki/w/RuneScape:Real-time_Prices).
 
