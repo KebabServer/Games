@@ -38,3 +38,5 @@ Low Alchemy is an optional third mode, hidden by default. Enable Show Low Alchem
 Price Check mode reuses the same table and includes all mapped GE items, independent of profit, trade volume and freshness. It defaults to all membership types, with a separate membership selection from trading modes. Prices and their ages are displayed independently; no observation is shown as a dash. All columns remain sortable.
 
 The Refresh button requests the latest price feed immediately when available, subject to the same 30-second cooldown as automatic polling. The adjacent elapsed-time indicator updates every second from the last successful price fetch timestamp, including when displaying a cached snapshot. Failed requests do not reset it.
+
+Options & advanced filters includes Disable hourly volume (unchecked by default). When enabled, the setting hides the volume column and minimum-volume filter in all modes, bypasses the liquidity filter and skips future hourly-volume API requests. The setting is saved in localStorage. Price polling continues every 30 seconds; re-enable volume to resume loading it on the next refresh.
