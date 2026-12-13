@@ -28,3 +28,5 @@ The compact interface uses a single opportunities table with Alchemy/Flipping mo
 Comparison columns: Alc profit (insta) = high alch − instant-buy − rune costs; Alc profit (Slow buy) = high alch − instant-sell − rune costs; Flip margin = instant-buy − instant-sell (before tax). Missing or stale inputs show a dash. Existing opportunity filters and ranking remain mode-specific: instant alchemy profit or net flip profit.
 
 Both trading modes display raw Instant-buy and Instant-sell prices separately, with stale or missing observations shown as a dash. In Flipping mode these replace the redundant target buy/sell columns: the patient buy target is Instant-sell, and the patient sell target is Instant-buy. Alchemy mode retains total cost including runes and alch value.
+
+Flip margin is displayed only in Flipping mode; High Alchemy hides that column.
