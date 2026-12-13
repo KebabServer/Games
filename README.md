@@ -36,3 +36,5 @@ Click any table column heading to sort, and click again to reverse the order. Th
 Low Alchemy is an optional third mode, hidden by default. Enable Show Low Alchemy under Options & advanced filters. The browser remembers the visibility setting in localStorage. Low Alchemy uses the API lowalch field, one nature rune and three fire runes without a fire staff, 21 Magic and 31 XP per cast. Low mode sorts and filters by its own estimated instant profit.
 
 Price Check mode reuses the same table and includes all mapped GE items, independent of profit, trade volume and freshness. It defaults to all membership types, with a separate membership selection from trading modes. Prices and their ages are displayed independently; no observation is shown as a dash. All columns remain sortable.
+
+The Refresh button requests the latest price feed immediately when available, subject to the same 30-second cooldown as automatic polling. The adjacent elapsed-time indicator updates every second from the last successful price fetch timestamp, including when displaying a cached snapshot. Failed requests do not reset it.
