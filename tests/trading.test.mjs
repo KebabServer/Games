@@ -77,3 +77,25 @@ test('every numeric table field can sort before pagination',()=>{
  assert.deepEqual(sortRows(rows,key,'asc').map(r=>r.name),['B','A','C']);
  }
 });
+
+test('Low Alchemy uses lowalch and the correct price sides',()=>{
+ const items=[{...m[0],lowalch:1050}];
+ const r=opportunities(items,p,v,{now,mode:'lowalchemy'}).rows[0];
+ assert.equal(r.output,1050);assert.equal(r.alcInsta,50);assert.equal(r.alcSlow,150);assert.equal(r.profit,50);assert.equal(r.batch,3500);
+});
+test('Low Alchemy uses three fire runes without staff and caps casts at 2000',()=>{
+ const r=opportunities([{...m[0],lowalch:1050}],p,v,{now,mode:'lowalchemy',fireStaff:false,casts:2500});
+ assert.equal(r.spellCost,115);assert.equal(r.rows[0].profit,35);assert.equal(r.rows[0].hourly,70000);
+});
+test('Low Alchemy excludes absent lowalch metadata and unprofitable items',()=>{
+ assert.equal(opportunities(m,p,v,{now,mode:'lowalchemy'}).rows.length,0);
+ assert.equal(opportunities([{...m[0],lowalch:999}],p,v,{now,mode:'lowalchemy'}).rows.length,0);
+});
+test('Low Alchemy uses alchemy liquidity rather than two-sided flipping liquidity',()=>{
+ const r=opportunities([{...m[0],lowalch:1050}],p,{1:{highPriceVolume:100,lowPriceVolume:0}},{now,mode:'lowalchemy'});
+ assert.equal(r.rows.length,1);
+});
+test('Low Alchemy slow buy uses fresh low price only',()=>{
+ const r=opportunities([{...m[0],lowalch:1050}],{...p,1:{...p[1],lowTime:now-3601}},v,{now,mode:'lowalchemy'}).rows[0];
+ assert.equal(r.alcSlow,null);assert.equal(r.alcInsta,50);
+});
