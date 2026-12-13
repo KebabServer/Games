@@ -1,7 +1,10 @@
+import {addHelp} from './help.mjs';
 import {opportunities} from './trading.mjs';
 const $=id=>document.getElementById(id);
 const fmt=n=>Number.isFinite(n)?n.toLocaleString('en-US'):'—';
 const numeric=(id,fallback,min,max)=>{const s=$(id).value;const n=s===''?fallback:Number(s);return Number.isFinite(n)?Math.min(max,Math.max(min,Math.floor(n))):fallback;};
+const headingHelp={"Cost incl. runes":"cost","Target buy":"targetBuy","Target sell":"targetSell","Alch value":"alchValue","GE tax":"tax","Profit / item":"profit","ROI":"roi","4h limit":"limit","Profit / limit":"batch","Cast-rate GP/h":"hourly","1h volume":"volume","Price age":"age"};
+let headingMode=null;
 let mode='alchemy',page=0,mapping=[],latest={},hour=null,latestAt=0;
 function cell(tr,value,tag='td'){const td=document.createElement(tag);td.textContent=value;tr.append(td);return td;}
 function render(){
@@ -16,7 +19,7 @@ function render(){
  $('trade-explanation').textContent=alch?'55 Magic required. Buy at latest observed instant-buy price; alch for fixed GP minus spell cost.':'Patient flip: place a buy near the observed instant-sell price, then sell near the instant-buy price. Both sides must be fresh.';
  $('trade-note').textContent=alch?'High alchemy produces 65 Magic XP per cast. Cast-rate estimate ignores item and rune supply constraints.':'Tax: 2% rounded down, capped at 5m per item. Known exempt items are untaxed; other items are conservatively taxed. Bonds excluded due to special resale rules.';
  const headings=['Item',alch?'Cost incl. runes':'Target buy',alch?'Alch value':'Target sell',...(!alch?['GE tax']:[]),'Profit / item','ROI','4h limit','Profit / limit',...(alch?['Cast-rate GP/h']:[]),'1h volume','Price age'];
- const hr=document.createElement('tr');for(const h of headings)cell(hr,h,'th');$('trade-head').replaceChildren(hr);
+ if(headingMode!==mode){const hr=document.createElement('tr');for(const h of headings){const th=cell(hr,h,'th');if(headingHelp[h])addHelp(th,headingHelp[h]);}$('trade-head').replaceChildren(hr);headingMode=mode;}
  const pages=Math.max(1,Math.ceil(rows.length/30));page=Math.max(0,Math.min(page,pages-1));$('trade-count').textContent=fmt(rows.length)+' matching opportunities';$('trade-page').textContent=(page+1)+' / '+pages;$('trade-prev').disabled=page===0;$('trade-next').disabled=page>=pages-1;
  const fragment=document.createDocumentFragment();
  for(const r of rows.slice(page*30,page*30+30)){const tr=document.createElement('tr');const td=document.createElement('td');const a=document.createElement('a');a.textContent=r.name;a.href='https://oldschool.runescape.wiki/w/'+encodeURIComponent(r.name.replaceAll(' ','_'));a.target='_blank';a.rel='noopener noreferrer';td.append(a);tr.append(td);
