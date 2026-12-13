@@ -1,4 +1,7 @@
 export const HELP = {
+ "priceCheck":["Price Check","All items in the GE item mapping are searchable, even if they make a loss, have no recent trades or lack a price. The membership filter still applies. Older observations remain visible, with separate price ages."],
+ "buyAge":["Buy price age","Time elapsed since the last observed instant-buy trade. A dash means no valid timestamp is available."],
+ "sellAge":["Sell price age","Time elapsed since the last observed instant-sell trade. A dash means no valid timestamp is available."],
   "lowAlchemy":["Low Alchemy","Requires 21 Magic, one nature rune and three fire runes per cast (or an equipped staff of fire). Gives 31 Magic XP and the item's fixed low-alchemy value. No GE sale fee applies."],
   "lowInsta":["Low alc profit (insta)","Fixed low-alchemy value minus the observed instant-buy price and Low Alchemy rune costs."],
   "lowSlow":["Low alc profit (Slow buy)","Fixed low-alchemy value minus the observed instant-sell price and Low Alchemy rune costs. A patient buy offer may not fill."],
