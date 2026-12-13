@@ -15,3 +15,5 @@
 .optional-method{display:inline-flex;align-items:center;gap:7px}.optional-method[hidden]{display:none}.optional-setting{margin:6px 0}.trade-tabs{flex-wrap:wrap}
 
 .refresh-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.refresh-age{font-size:11px;white-space:nowrap;font-variant-numeric:tabular-nums;min-width:5.5ch}@media(max-width:650px){.refresh-controls{flex-direction:column;align-items:center;gap:3px}.refresh-age{font-size:10px}}
+
+#volume-filter[hidden]{display:none!important}
