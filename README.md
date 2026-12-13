@@ -30,3 +30,5 @@ Comparison columns: Alc profit (insta) = high alch − instant-buy − rune cost
 Both trading modes display raw Instant-buy and Instant-sell prices separately, with stale or missing observations shown as a dash. In Flipping mode these replace the redundant target buy/sell columns: the patient buy target is Instant-sell, and the patient sell target is Instant-buy. Alchemy mode retains total cost including runes and alch value.
 
 The raw Flip margin column is hidden in both modes. Flipping retains net profit after tax and both observed prices.
+
+Click any table column heading to sort, and click again to reverse the order. The initial sort is highest net profit in each mode; selected sorting persists independently for each mode during the page session. Sorting precedes pagination and missing values stay at the bottom.
