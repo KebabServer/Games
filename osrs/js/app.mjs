@@ -1,6 +1,6 @@
 import {mergeMarket,selectMarket,validMapping} from './market.mjs';
 import {loadMapping,loadLatest,cachedLatest,readCache,loadHourly,cachedHourly} from './api.mjs';
-import {updateTrading} from './trading-ui.mjs';
+import {updateTrading} from './trading-ui.mjs?v=3';
 const $=id=>document.getElementById(id);
 const fmt=n=>Number.isFinite(n)?n.toLocaleString('en-US'):'—';
 const pageSize=50;let items=[],page=0,busy=false,lastAttempt=0;

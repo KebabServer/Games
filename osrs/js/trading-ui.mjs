@@ -1,4 +1,4 @@
-import {addHelp} from './help.mjs';
+import {addHelp} from './help-v2.mjs';
 import {opportunities} from './trading.mjs';
 const $=id=>document.getElementById(id);
 const fmt=n=>Number.isFinite(n)?n.toLocaleString('en-US'):'—';
