@@ -40,3 +40,19 @@ export function opportunities(mapping,latest,hourly,options={}){
   out.sort((a,b)=>b.profit-a.profit||a.name.localeCompare(b.name));
   return {rows:out,runeCost,spellCost};
 }
+
+// Sort the full filtered result, before pagination. Missing values always last.
+export function sortRows(rows,key='profit',direction='desc'){
+  const sign=direction==='asc'?1:-1;
+  const value=r=>key==='age'?(Number.isFinite(r.observed)?-r.observed:null):r[key];
+  return [...rows].sort((a,b)=>{
+    const x=value(a),y=value(b);
+    const valid=v=>typeof v==='string'||Number.isFinite(v);
+    if(!valid(x)||!valid(y)){
+      if(valid(x)!==valid(y))return valid(x)?-1:1;
+      return a.name.localeCompare(b.name);
+    }
+    const cmp=typeof x==='string'&&typeof y==='string'?x.localeCompare(y,undefined,{numeric:true,sensitivity:'base'}):x-y;
+    return cmp*sign||a.name.localeCompare(b.name);
+  });
+}
