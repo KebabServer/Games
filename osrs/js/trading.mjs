@@ -46,7 +46,7 @@ export function opportunities(mapping,latest,hourly,options={}){
 // Sort the full filtered result, before pagination. Missing values always last.
 export function sortRows(rows,key='profit',direction='desc'){
   const sign=direction==='asc'?1:-1;
-  const value=r=>key==='age'?(Number.isFinite(r.observed)?-r.observed:null):r[key];
+  const value=r=>['age','buyTime','sellTime'].includes(key)?(Number.isFinite(r[key==='age'?'observed':key])?-r[key==='age'?'observed':key]:null):r[key];
   return [...rows].sort((a,b)=>{
     const x=value(a),y=value(b);
     const valid=v=>typeof v==='string'||Number.isFinite(v);
@@ -57,4 +57,20 @@ export function sortRows(rows,key='profit',direction='desc'){
     const cmp=typeof x==='string'&&typeof y==='string'?x.localeCompare(y,undefined,{numeric:true,sensitivity:'base'}):x-y;
     return cmp*sign||a.name.localeCompare(b.name);
   });
+}
+
+// Price checking is deliberately independent of profit, liquidity and freshness filters.
+export function priceCheck(mapping,latest,hourly,{query='',membership='all',now=Math.floor(Date.now()/1000)}={}){
+ const q=query.trim().toLowerCase();
+ const price=n=>Number.isFinite(n)&&n>0?n:null;
+ const stamp=n=>Number.isFinite(n)&&n>0&&n<=now?n:null;
+ return mapping.filter(i=>(membership==='all'||(membership==='free'?!i.members:i.members))&&i.name.toLowerCase().includes(q)).map(i=>{
+  const p=latest[i.id]||{},v=hourly[i.id]||{};
+  const instantBuy=price(p.high),instantSell=price(p.low);
+  const buyTime=instantBuy===null?null:stamp(p.highTime),sellTime=instantSell===null?null:stamp(p.lowTime);
+  const times=[buyTime,sellTime].filter(t=>t!==null);
+  const volume=Number.isFinite(v.highPriceVolume)&&Number.isFinite(v.lowPriceVolume)?v.highPriceVolume+v.lowPriceVolume:null;
+  return {...i,instantBuy,instantSell,buyTime,sellTime,observed:times.length?Math.min(...times):null,volume,
+   highalch:Number.isFinite(i.highalch)?i.highalch:null,lowalch:Number.isFinite(i.lowalch)?i.lowalch:null,limit:price(i.limit)};
+ });
 }
