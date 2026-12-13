@@ -1,0 +1,36 @@
+// GE fee: 2%, rounded down, capped per item. Known exempt names; unlisted items conservatively taxed.
+const exempt=new Set(["old school bond","chisel","gardening trowel","glassblowing pipe","hammer","needle","pestle and mortar","rake","saw","secateurs","seed dibber","shears","spade","watering can(0)","watering can (0)","mind rune"]);
+export function geTax(price,name=""){return exempt.has(name.toLowerCase())?0:Math.min(5000000,Math.floor(price*2/100));}
+function fresh(time,now,maxAge){return Number.isFinite(time)&&time>0&&time<=now&&now-time<=maxAge*60;}
+export function opportunities(mapping,latest,hourly,options={}){
+  const {mode="alchemy",membership="free",query="",minProfit=1,minVolume=20,maxAge=60,now=Math.floor(Date.now()/1000),sort="batch",fireStaff=true,casts=1000}=options;
+  const rune=latest["561"]||{},fire=latest["554"]||{};
+  const runeCost=Number.isFinite(rune.high)&&rune.high>0&&fresh(rune.highTime,now,maxAge)?rune.high:null;
+  const fireCost=fireStaff?0:Number.isFinite(fire.high)&&fire.high>0&&fresh(fire.highTime,now,maxAge)?5*fire.high:null;
+  const spellCost=runeCost===null||fireCost===null?null:runeCost+fireCost;
+  const q=query.trim().toLowerCase(),out=[];
+  for(const item of mapping){
+    if((membership==="free"&&item.members)||(membership==="members"&&!item.members)||!item.name.toLowerCase().includes(q))continue;
+    const p=latest[item.id]||{},v=hourly[item.id]||{};
+    const highVolume=Number.isFinite(v.highPriceVolume)?v.highPriceVolume:null;
+    const lowVolume=Number.isFinite(v.lowPriceVolume)?v.lowPriceVolume:null;
+    const volume=highVolume===null||lowVolume===null?null:highVolume+lowVolume;
+    const liquidity=mode==="alchemy"?highVolume:highVolume===null||lowVolume===null?null:Math.min(highVolume,lowVolume);
+    if(minVolume>0&&(liquidity===null||liquidity<minVolume))continue;
+    if(!Number.isFinite(p.high)||p.high<=0||!fresh(p.highTime,now,maxAge))continue;
+    let cost,output,tax=0,profit,observed=p.highTime;
+    if(mode==="alchemy"){
+      if(spellCost===null||!Number.isFinite(item.highalch)||item.highalch<=0||item.id===561||(!fireStaff&&item.id===554))continue;
+      cost=p.high+spellCost;output=item.highalch;profit=output-cost;
+    }else{
+      if(item.id===13190||!Number.isFinite(p.low)||p.low<=0||!fresh(p.lowTime,now,maxAge))continue;
+      cost=p.low;output=p.high;tax=geTax(output,item.name);profit=output-cost-tax;observed=Math.min(p.highTime,p.lowTime);
+    }
+    if(profit<minProfit)continue;
+    const limit=Number.isFinite(item.limit)&&item.limit>0?item.limit:null;
+    const batch=limit===null?null:profit*limit;
+    out.push({...item,cost,output,tax,profit,roi:profit/cost*100,batch,limit,volume,liquidity,observed,hourly:mode==="alchemy"?profit*Math.min(1200,casts):null});
+  }
+  out.sort((a,b)=>(b[sort]??-Infinity)-(a[sort]??-Infinity)||b.profit-a.profit||a.name.localeCompare(b.name));
+  return {rows:out,runeCost,spellCost};
+}

@@ -21,3 +21,7 @@ export async function loadLatest(){
   const x={data:await fetchJSON('latest',validLatest),at:Date.now()};writeCache('latest',x);return x;
 }
 export function cachedLatest(){return readCache('latest',validLatest);}
+function validHourly(x){return validLatest(x)&&Number.isFinite(x.timestamp);}
+export function cachedHourly(){return readCache('hourly',validHourly);}
+let lastHourlyAttempt=0;
+export async function loadHourly(){const cached=cachedHourly();if(cached&&Date.now()-cached.at<300000)return cached;if(Date.now()-lastHourlyAttempt<300000)return cached;lastHourlyAttempt=Date.now();try{const x={data:await fetchJSON('1h',validHourly),at:Date.now()};writeCache('hourly',x);return x;}catch{return cached;}}

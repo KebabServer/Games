@@ -1,0 +1,29 @@
+import {opportunities} from './trading.mjs';
+const $=id=>document.getElementById(id);
+const fmt=n=>Number.isFinite(n)?n.toLocaleString('en-US'):'—';
+const numeric=(id,fallback,min,max)=>{const s=$(id).value;const n=s===''?fallback:Number(s);return Number.isFinite(n)?Math.min(max,Math.max(min,Math.floor(n))):fallback;};
+let mode='alchemy',page=0,mapping=[],latest={},hour=null,latestAt=0;
+function cell(tr,value,tag='td'){const td=document.createElement(tag);td.textContent=value;tr.append(td);return td;}
+function render(){
+ const now=Math.floor(Date.now()/1000);
+ const volumeUsable=hour&&Number.isFinite(hour.data.timestamp)&&hour.data.timestamp<=now&&now-hour.data.timestamp<=10800;
+ const options={mode,membership:$('trade-membership').value,query:$('trade-search').value,sort:$('trade-sort').value,minProfit:numeric('trade-min-profit',1,0,1e9),minVolume:numeric('trade-volume',20,0,1e9),maxAge:numeric('trade-age',60,1,1440),fireStaff:$('fire-staff').checked,casts:numeric('casts',1000,1,1200),now};
+ const {rows,runeCost,spellCost}=opportunities(mapping,latest,volumeUsable?hour.data.data:{},options);
+ $('nature-price').textContent=fmt(runeCost)+' GP';$('spell-cost').textContent='Spell cost: '+fmt(spellCost)+' GP';
+ $('trade-status').textContent=(latestAt?'Price snapshot: '+new Date(latestAt).toLocaleTimeString():'Waiting for market data')+' · '+(volumeUsable?'Volume hour: '+new Date(hour.data.timestamp*1000).toLocaleString():'Hourly volume unavailable or stale');
+ const alch=mode==='alchemy';
+ $('alch-settings').hidden=!alch;$('alchemy-tab').setAttribute('aria-pressed',String(alch));$('flip-tab').setAttribute('aria-pressed',String(!alch));
+ $('trade-explanation').textContent=alch?'55 Magic required. Buy at latest observed instant-buy price; alch for fixed GP minus spell cost.':'Patient flip: place a buy near the observed instant-sell price, then sell near the instant-buy price. Both sides must be fresh.';
+ $('trade-note').textContent=alch?'High alchemy produces 65 Magic XP per cast. Cast-rate estimate ignores item and rune supply constraints.':'Tax: 2% rounded down, capped at 5m per item. Known exempt items are untaxed; other items are conservatively taxed. Bonds excluded due to special resale rules.';
+ const headings=['Item',alch?'Cost incl. runes':'Target buy',alch?'Alch value':'Target sell',...(!alch?['GE tax']:[]),'Profit / item','ROI','4h limit','Profit / limit',...(alch?['Cast-rate GP/h']:[]),'1h volume','Price age'];
+ const hr=document.createElement('tr');for(const h of headings)cell(hr,h,'th');$('trade-head').replaceChildren(hr);
+ const pages=Math.max(1,Math.ceil(rows.length/30));page=Math.max(0,Math.min(page,pages-1));$('trade-count').textContent=fmt(rows.length)+' matching opportunities';$('trade-page').textContent=(page+1)+' / '+pages;$('trade-prev').disabled=page===0;$('trade-next').disabled=page>=pages-1;
+ const fragment=document.createDocumentFragment();
+ for(const r of rows.slice(page*30,page*30+30)){const tr=document.createElement('tr');const td=document.createElement('td');const a=document.createElement('a');a.textContent=r.name;a.href='https://oldschool.runescape.wiki/w/'+encodeURIComponent(r.name.replaceAll(' ','_'));a.target='_blank';a.rel='noopener noreferrer';td.append(a);tr.append(td);
+ cell(tr,fmt(r.cost));cell(tr,fmt(r.output));if(!alch)cell(tr,fmt(r.tax));cell(tr,fmt(r.profit)).className='profit';cell(tr,r.roi.toFixed(2)+'%');cell(tr,fmt(r.limit));cell(tr,fmt(r.batch));if(alch)cell(tr,fmt(r.hourly));cell(tr,fmt(r.volume));cell(tr,Math.floor((now-r.observed)/60)+'m');fragment.append(tr);}
+ if(!rows.length){const tr=document.createElement('tr');const td=cell(tr,'No matching opportunities. Check data availability or adjust filters.');td.colSpan=headings.length;fragment.append(tr);}
+ $('trade-rows').replaceChildren(fragment);
+}
+export function updateTrading(m,p,h){mapping=m.data;latest=p.data.data;latestAt=p.at;hour=h;render();}
+for(const id of ['trade-search','trade-membership','trade-sort','trade-min-profit','trade-volume','trade-age','fire-staff','casts'])$(id).addEventListener('input',()=>{page=0;render();});
+$('alchemy-tab').addEventListener('click',()=>{mode='alchemy';page=0;render();});$('flip-tab').addEventListener('click',()=>{mode='flip';page=0;render();});$('trade-prev').addEventListener('click',()=>{page--;render();});$('trade-next').addEventListener('click',()=>{page++;render();});render();

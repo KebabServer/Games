@@ -2,7 +2,7 @@
 
 Static gaming utilities hosted by GitHub Pages.
 
-## OSRS GE Scanner — Phase 1
+## OSRS GE Scanner — Phase 2
 
 A browser-only Grand Exchange market viewer. No backend, database, accounts, API keys, or build step.
 
@@ -19,4 +19,4 @@ In Settings → Pages, select **Deploy from a branch**, **main**, **/(root)** an
 
 Run `python3 -m http.server 8000` from the repository root and visit http://localhost:8000/osrs/. Run `node --test tests/*.test.mjs` for the market data unit tests. Browser API access must be verified on the published site; no proxy is used.
 
-Phase 2 will add alchemy and flipping profit calculations. Phase 3 will add the budget and bond optimizer.
+Phase 2 adds High Alchemy and patient flipping scanners. Alchemy includes live nature rune prices and optional fire rune costs. Flipping subtracts estimated 2% GE tax, capped at 5m per item, with a conservative exemption list; bonds excluded. Hourly volumes are fetched at most every five minutes and ignored when older than three hours. Default filters: F2P, positive profit, 20 relevant trades/hour and prices no older than 60 minutes. Estimates are not guaranteed fills; check offers in-game. Phase 3 will add the budget and bond optimizer.
