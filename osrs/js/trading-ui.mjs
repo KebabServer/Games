@@ -1,30 +1,36 @@
-import {addHelp} from './help-v2.mjs?v=5';
-import {opportunities,sortRows} from './trading.mjs?v=9';
+import {addHelp} from './help-v2.mjs?v=10';
+import {opportunities,sortRows} from './trading.mjs?v=10';
 const $=id=>document.getElementById(id);
 const fmt=n=>Number.isFinite(n)?n.toLocaleString('en-US'):'—';
 const numeric=(id,fallback,min,max)=>{const s=$(id).value;const n=s===''?fallback:Number(s);return Number.isFinite(n)?Math.min(max,Math.max(min,Math.floor(n))):fallback;};
-const headingHelp={"Instant-buy":"buy","Instant-sell":"sell","Cost incl. runes":"cost","Target buy":"targetBuy","Target sell":"targetSell","Alch value":"alchValue","GE tax":"tax","Alc profit (insta)":"alcInsta","Alc profit (Slow buy)":"alcSlow","Flip profit (net)":"profit","ROI":"roi","4h limit":"limit","Profit / limit":"batch","Cast-rate GP/h":"hourly","1h volume":"volume","Price age":"age"};
-const sortKeys={"Item":"name","Flip profit (net)":"profit","Alc profit (insta)":"alcInsta","Alc profit (Slow buy)":"alcSlow","Instant-buy":"instantBuy","Instant-sell":"instantSell","Cost incl. runes":"cost","Alch value":"output","GE tax":"tax","ROI":"roi","4h limit":"limit","Profit / limit":"batch","Cast-rate GP/h":"hourly","1h volume":"volume","Price age":"age"};
-const sorting={alchemy:{label:'Alc profit (insta)',direction:'desc'},flip:{label:'Flip profit (net)',direction:'desc'}};
+const headingHelp={"Low alc profit (insta)":"lowInsta","Low alc profit (Slow buy)":"lowSlow","Low alch value":"lowValue","Low cost incl. runes":"lowCost","Low cast-rate GP/h":"lowHourly","Instant-buy":"buy","Instant-sell":"sell","Cost incl. runes":"cost","Target buy":"targetBuy","Target sell":"targetSell","Alch value":"alchValue","GE tax":"tax","Alc profit (insta)":"alcInsta","Alc profit (Slow buy)":"alcSlow","Flip profit (net)":"profit","ROI":"roi","4h limit":"limit","Profit / limit":"batch","Cast-rate GP/h":"hourly","1h volume":"volume","Price age":"age"};
+const sortKeys={"Low alc profit (insta)":"alcInsta","Low alc profit (Slow buy)":"alcSlow","Low alch value":"output","Low cost incl. runes":"cost","Low cast-rate GP/h":"hourly","Item":"name","Flip profit (net)":"profit","Alc profit (insta)":"alcInsta","Alc profit (Slow buy)":"alcSlow","Instant-buy":"instantBuy","Instant-sell":"instantSell","Cost incl. runes":"cost","Alch value":"output","GE tax":"tax","ROI":"roi","4h limit":"limit","Profit / limit":"batch","Cast-rate GP/h":"hourly","1h volume":"volume","Price age":"age"};
+const sorting={lowalchemy:{label:'Low alc profit (insta)',direction:'desc'},alchemy:{label:'Alc profit (insta)',direction:'desc'},flip:{label:'Flip profit (net)',direction:'desc'}};
 let headingMode=null;
 let mode='alchemy',page=0,mapping=[],latest={},hour=null,latestAt=0;
 function cell(tr,value,tag='td'){const td=document.createElement(tag);td.textContent=value;tr.append(td);return td;}
 function metric(tr,value){const td=cell(tr,fmt(value));if(Number.isFinite(value))td.className=value>0?'profit':value<0?'negative-profit':'';return td;}
+const visibilityKey='kebabserver-ge:show-low-alchemy';
+function readVisibility(){try{return localStorage.getItem(visibilityKey)==='true';}catch{return false;}}
+function setLowVisibility(show){$('low-alchemy-controls').hidden=!show;if(!show&&mode==='lowalchemy'){mode='alchemy';page=0;}}
+$('show-low-alchemy').checked=readVisibility();setLowVisibility($('show-low-alchemy').checked);
+$('show-low-alchemy').addEventListener('change',()=>{const show=$('show-low-alchemy').checked;try{localStorage.setItem(visibilityKey,String(show));}catch{}setLowVisibility(show);render();});
 function render(){
  const now=Math.floor(Date.now()/1000);
  const volumeUsable=hour&&Number.isFinite(hour.data.timestamp)&&hour.data.timestamp<=now&&now-hour.data.timestamp<=10800;
- const options={mode,membership:$('trade-membership').value,query:$('trade-search').value,minProfit:numeric('trade-min-profit',1,0,1e9),minVolume:numeric('trade-volume',20,0,1e9),maxAge:numeric('trade-age',60,1,1440),fireStaff:$('fire-staff').checked,casts:numeric('casts',1000,1,1200),now};
+ const lowMode=mode==='lowalchemy',alch=mode!=='flip';
+ const maxCasts=lowMode?2000:1200;$('casts').max=String(maxCasts);if(Number($('casts').value)>maxCasts)$('casts').value=String(maxCasts);
+ const options={mode,membership:$('trade-membership').value,query:$('trade-search').value,minProfit:numeric('trade-min-profit',1,0,1e9),minVolume:numeric('trade-volume',20,0,1e9),maxAge:numeric('trade-age',60,1,1440),fireStaff:$('fire-staff').checked,casts:numeric('casts',1000,1,maxCasts),now};
  const {rows:filtered,runeCost,spellCost}=opportunities(mapping,latest,volumeUsable?hour.data.data:{},options);
  $('nature-price').textContent=fmt(runeCost)+' GP';$('spell-cost').textContent='Spell cost: '+fmt(spellCost)+' GP';
  $('trade-status').textContent=(latestAt?'Price snapshot: '+new Date(latestAt).toLocaleTimeString():'Waiting for market data')+' · '+(volumeUsable?'Volume hour: '+new Date(hour.data.timestamp*1000).toLocaleString():'Hourly volume unavailable or stale');
- const alch=mode==='alchemy';
- $('alch-settings').hidden=!alch;$('alchemy-tab').setAttribute('aria-pressed',String(alch));$('flip-tab').setAttribute('aria-pressed',String(!alch));
- $('trade-explanation').textContent=alch?'55 Magic required. Compare instant-buy and slow-buy alchemy profit; estimates include rune costs.':'Patient flip: place a buy near the observed instant-sell price, then sell near the instant-buy price. Both sides must be fresh.';
- $('trade-note').textContent=alch?'High alchemy produces 65 Magic XP per cast. Cast-rate estimate ignores item and rune supply constraints.':'Net flip profit is the instant-buy price minus the instant-sell price and GE tax (2%, rounded down, capped at 5m per item). Known exempt items are untaxed; other items are conservatively taxed. Bonds excluded due to special resale rules.';
+ $('alch-settings').hidden=!alch;$('alchemy-tab').setAttribute('aria-pressed',String(mode==='alchemy'));$('low-alchemy-tab').setAttribute('aria-pressed',String(lowMode));$('flip-tab').setAttribute('aria-pressed',String(!alch));
+ $('trade-explanation').textContent=lowMode?'21 Magic required. Compare instant-buy and slow-buy Low Alchemy profit, including rune costs.':alch?'55 Magic required. Compare instant-buy and slow-buy alchemy profit; estimates include rune costs.':'Patient flip: place a buy near the observed instant-sell price, then sell near the instant-buy price. Both sides must be fresh.';
+ $('trade-note').textContent=lowMode?'Low Alchemy produces 31 Magic XP per cast. Cast-rate estimate ignores item and rune supply constraints.':alch?'High alchemy produces 65 Magic XP per cast. Cast-rate estimate ignores item and rune supply constraints.':'Net flip profit is the instant-buy price minus the instant-sell price and GE tax (2%, rounded down, capped at 5m per item). Known exempt items are untaxed; other items are conservatively taxed. Bonds excluded due to special resale rules.';
  const selected=sorting[mode];
  const rows=sortRows(filtered,sortKeys[selected.label],selected.direction);
  $('ranking-label').textContent=selected.label+(selected.direction==='asc'?' ↑':' ↓');
- const headings=['Item',...(!alch?['Flip profit (net)']:[]),'Alc profit (insta)','Alc profit (Slow buy)','Instant-buy','Instant-sell',...(alch?['Cost incl. runes','Alch value']:[]),...(!alch?['GE tax']:[]),'ROI','4h limit','Profit / limit',...(alch?['Cast-rate GP/h']:[]),'1h volume','Price age'];
+ const headings=['Item',...(!alch?['Flip profit (net)']:[]),...(lowMode?['Low alc profit (insta)','Low alc profit (Slow buy)']:['Alc profit (insta)','Alc profit (Slow buy)']),'Instant-buy','Instant-sell',...(lowMode?['Low cost incl. runes','Low alch value']:alch?['Cost incl. runes','Alch value']:[]),...(!alch?['GE tax']:[]),'ROI','4h limit','Profit / limit',...(lowMode?['Low cast-rate GP/h']:alch?['Cast-rate GP/h']:[]),'1h volume','Price age'];
  if(headingMode!==mode){const hr=document.createElement('tr');for(const h of headings){const th=document.createElement('th');th.scope='col';th.dataset.sortLabel=h;const b=document.createElement('button');b.type='button';b.className='sort-header';b.textContent=h;const indicator=document.createElement('span');indicator.className='sort-indicator';indicator.setAttribute('aria-hidden','true');b.append(indicator);th.append(b);hr.append(th);
  b.addEventListener('click',()=>{const current=sorting[mode];sorting[mode]={label:h,direction:current.label===h?(current.direction==='asc'?'desc':'asc'):(h==='Item'||h==='Price age'?'asc':'desc')};page=0;render();});
  if(headingHelp[h])addHelp(th,headingHelp[h]);
@@ -39,4 +45,5 @@ function render(){
 }
 export function updateTrading(m,p,h){mapping=m.data;latest=p.data.data;latestAt=p.at;hour=h;render();}
 for(const id of ['trade-search','trade-membership','trade-min-profit','trade-volume','trade-age','fire-staff','casts'])$(id).addEventListener('input',()=>{page=0;render();});
+$('low-alchemy-tab').addEventListener('click',()=>{if($('show-low-alchemy').checked){mode='lowalchemy';page=0;render();}});
 $('alchemy-tab').addEventListener('click',()=>{mode='alchemy';page=0;render();});$('flip-tab').addEventListener('click',()=>{mode='flip';page=0;render();});$('trade-prev').addEventListener('click',()=>{page--;render();});$('trade-next').addEventListener('click',()=>{page++;render();});render();
