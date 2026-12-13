@@ -18,6 +18,12 @@ export function opportunities(mapping,latest,hourly,options={}){
     const liquidity=mode==="alchemy"?highVolume:highVolume===null||lowVolume===null?null:Math.min(highVolume,lowVolume);
     if(minVolume>0&&(liquidity===null||liquidity<minVolume))continue;
     if(!Number.isFinite(p.high)||p.high<=0||!fresh(p.highTime,now,maxAge))continue;
+    // Each metric uses its own required fresh price observations.
+    const lowFresh=Number.isFinite(p.low)&&p.low>0&&fresh(p.lowTime,now,maxAge);
+    const canAlch=spellCost!==null&&Number.isFinite(item.highalch)&&item.highalch>0&&item.id!==561&&(fireStaff||item.id!==554);
+    const alcInsta=canAlch?item.highalch-p.high-spellCost:null;
+    const alcSlow=canAlch&&lowFresh?item.highalch-p.low-spellCost:null;
+    const flipMargin=lowFresh?p.high-p.low:null;
     let cost,output,tax=0,profit,observed=p.highTime;
     if(mode==="alchemy"){
       if(spellCost===null||!Number.isFinite(item.highalch)||item.highalch<=0||item.id===561||(!fireStaff&&item.id===554))continue;
@@ -29,7 +35,7 @@ export function opportunities(mapping,latest,hourly,options={}){
     if(profit<minProfit)continue;
     const limit=Number.isFinite(item.limit)&&item.limit>0?item.limit:null;
     const batch=limit===null?null:profit*limit;
-    out.push({...item,cost,output,tax,profit,roi:profit/cost*100,batch,limit,volume,liquidity,observed,hourly:mode==="alchemy"?profit*Math.min(1200,casts):null});
+    out.push({...item,cost,output,tax,profit,alcInsta,alcSlow,flipMargin,roi:profit/cost*100,batch,limit,volume,liquidity,observed,hourly:mode==="alchemy"?profit*Math.min(1200,casts):null});
   }
   out.sort((a,b)=>b.profit-a.profit||a.name.localeCompare(b.name));
   return {rows:out,runeCost,spellCost};

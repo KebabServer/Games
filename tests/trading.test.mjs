@@ -19,3 +19,28 @@ test('always ranks highest net profit per item before larger batch profits in bo
  const volumes={1:{highPriceVolume:100,lowPriceVolume:100},2:{highPriceVolume:100,lowPriceVolume:100}};
  for(const mode of ['alchemy','flip']) assert.deepEqual(opportunities(items,latest,volumes,{now,mode,sort:'batch'}).rows.map(i=>i.id),[1,2]);
 });
+
+test('three comparison metrics use the correct price sides and rune costs',()=>{
+ const r=opportunities(m,p,v,{now}).rows[0];
+ assert.equal(r.alcInsta,100);assert.equal(r.alcSlow,200);assert.equal(r.flipMargin,100);
+ const f=opportunities(m,p,v,{now,mode:'flip'}).rows[0];
+ assert.equal(f.alcInsta,100);assert.equal(f.alcSlow,200);assert.equal(f.flipMargin,100);assert.equal(f.profit,82);
+});
+test('both alchemy metrics include fire runes when no staff is equipped',()=>{
+ const r=opportunities(m,p,v,{now,fireStaff:false}).rows[0];
+ assert.equal(r.alcInsta,75);assert.equal(r.alcSlow,175);
+});
+test('missing or stale instant-sell prices are not used in comparison metrics',()=>{
+ for(const low of [{low:null,lowTime:null},{low:800,lowTime:now-3601}]){
+ const r=opportunities(m,{...p,1:{...p[1],...low}},v,{now}).rows[0];
+ assert.equal(r.alcInsta,100);assert.equal(r.alcSlow,null);assert.equal(r.flipMargin,null);
+ }
+});
+test('flip metrics stay available when rune price is missing',()=>{
+ const r=opportunities(m,{1:p[1]},v,{now,mode:'flip'}).rows[0];
+ assert.equal(r.alcInsta,null);assert.equal(r.alcSlow,null);assert.equal(r.flipMargin,100);assert.equal(r.profit,82);
+});
+test('negative margin is not clamped to zero',()=>{
+ const r=opportunities(m,{...p,1:{...p[1],low:950}},v,{now}).rows[0];
+ assert.equal(r.flipMargin,-50);assert.equal(r.alcSlow,50);
+});

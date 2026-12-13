@@ -1,4 +1,6 @@
 export const HELP = {
+  "alcInsta": ["Alc profit (insta)", "Fixed high alchemy value minus the latest instant-buy price and the spell's rune cost. This is the estimated net GP per cast when buying immediately."],
+  "alcSlow": ["Alc profit (Slow buy)", "Fixed high alchemy value minus the latest instant-sell price and the spell's rune cost. This estimates the profit from a patient buy offer near the instant-sell price; a fill is not guaranteed. Missing or stale prices display a dash."],
   "ge": [
     "How the Grand Exchange works",
     "The GE matches player buy and sell offers. Enter an item, quantity and price; a matching offer can fill immediately or in parts, otherwise it waits. If a cheaper sell offer already exists, you receive the difference back. Collect your items or coins from the GE. Most sales incur a 2% seller fee, rounded down, capped at 5 million GP per item. Purchases have no GE tax. Most items also have a four-hour buying limit. The scanner shows completed trades, not the live order book."

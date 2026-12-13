@@ -24,3 +24,5 @@ Phase 2 adds High Alchemy and patient flipping scanners. Alchemy includes live n
 Contextual help: circled question marks open explanations on hover, keyboard focus or tap. Escape or an outside click closes them. See the [GE rules](https://oldschool.runescape.wiki/w/Grand_Exchange) for details.
 
 The compact interface uses a single opportunities table with Alchemy/Flipping modes, always ranked by descending estimated net profit per item. Batch profit remains visible for context. Advanced filters are collapsible.
+
+Comparison columns: Alc profit (insta) = high alch − instant-buy − rune costs; Alc profit (Slow buy) = high alch − instant-sell − rune costs; Flip margin = instant-buy − instant-sell (before tax). Missing or stale inputs show a dash. Existing opportunity filters and ranking remain mode-specific: instant alchemy profit or net flip profit.
