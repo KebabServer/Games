@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {geTax,opportunities} from '../osrs/js/trading.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {geTax,opportunities,sortRows} from '../osrs/js/trading.mjs';
 const now=100000,m=[{"id":1,"name":"Rune sword","members":false,"highalch":1100,"limit":70},{"id":2,"name":"Member item","members":true,"highalch":5000,"limit":5}],p={"1":{"high":900,"low":800,"highTime":100000,"lowTime":100000},"2":{"high":100,"low":50,"highTime":100000,"lowTime":100000},"554":{"high":5,"highTime":100000},"561":{"high":100,"highTime":100000}},v={"1":{"highPriceVolume":100,"lowPriceVolume":50},"2":{"highPriceVolume":100,"lowPriceVolume":100}};
 test("alchemy rune cost",()=>assert.ok((()=>opportunities(m,p,v,{now}).rows[0].profit===100)()));
 test("fire rune cost",()=>assert.ok((()=>opportunities(m,p,v,{now,fireStaff:false}).rows[0].profit===75)()));
@@ -55,5 +55,25 @@ test('stale or missing instant-sell price displays as unavailable',()=>{
  for(const low of [{low:null,lowTime:null},{low:800,lowTime:now-3601}]){
  const r=opportunities(m,{...p,1:{...p[1],...low}},v,{now}).rows[0];
  assert.equal(r.instantBuy,900);assert.equal(r.instantSell,null);
+ }
+});
+
+test('sorts numeric columns in both directions with missing values last',()=>{
+ const rows=[{name:'C',profit:null},{name:'B',profit:3},{name:'A',profit:-1},{name:'D',profit:12}];
+ assert.deepEqual(sortRows(rows,'profit','desc').map(r=>r.name),['D','B','A','C']);
+ assert.deepEqual(sortRows(rows,'profit','asc').map(r=>r.name),['A','B','D','C']);
+ assert.deepEqual(rows.map(r=>r.name),['C','B','A','D']);
+});
+test('sorts names alphabetically and price age by elapsed time',()=>{
+ const rows=[{name:'Rune 10',observed:90},{name:'Rune 2',observed:100},{name:'Unknown',observed:null}];
+ assert.deepEqual(sortRows(rows,'name','asc').map(r=>r.name),['Rune 2','Rune 10','Unknown']);
+ assert.deepEqual(sortRows(rows,'age','asc').map(r=>r.name),['Rune 2','Rune 10','Unknown']);
+ assert.deepEqual(sortRows(rows,'age','desc').map(r=>r.name),['Rune 10','Rune 2','Unknown']);
+});
+test('every numeric table field can sort before pagination',()=>{
+ for(const key of ['profit','alcInsta','alcSlow','instantBuy','instantSell','cost','output','tax','roi','limit','batch','hourly','volume']){
+ const rows=[{name:'B',[key]:2},{name:'A',[key]:10},{name:'C',[key]:null}];
+ assert.deepEqual(sortRows(rows,key,'desc').map(r=>r.name),['A','B','C']);
+ assert.deepEqual(sortRows(rows,key,'asc').map(r=>r.name),['B','A','C']);
  }
 });
