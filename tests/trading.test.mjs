@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {geTax,opportunities,sortRows} from '../osrs/js/trading.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {geTax,opportunities,sortRows,priceCheck} from '../osrs/js/trading.mjs';
 const now=100000,m=[{"id":1,"name":"Rune sword","members":false,"highalch":1100,"limit":70},{"id":2,"name":"Member item","members":true,"highalch":5000,"limit":5}],p={"1":{"high":900,"low":800,"highTime":100000,"lowTime":100000},"2":{"high":100,"low":50,"highTime":100000,"lowTime":100000},"554":{"high":5,"highTime":100000},"561":{"high":100,"highTime":100000}},v={"1":{"highPriceVolume":100,"lowPriceVolume":50},"2":{"highPriceVolume":100,"lowPriceVolume":100}};
 test("alchemy rune cost",()=>assert.ok((()=>opportunities(m,p,v,{now}).rows[0].profit===100)()));
 test("fire rune cost",()=>assert.ok((()=>opportunities(m,p,v,{now,fireStaff:false}).rows[0].profit===75)()));
@@ -98,4 +98,24 @@ test('Low Alchemy uses alchemy liquidity rather than two-sided flipping liquidit
 test('Low Alchemy slow buy uses fresh low price only',()=>{
  const r=opportunities([{...m[0],lowalch:1050}],{...p,1:{...p[1],lowTime:now-3601}},v,{now,mode:'lowalchemy'}).rows[0];
  assert.equal(r.alcSlow,null);assert.equal(r.alcInsta,50);
+});
+
+test('price check returns all mapped items even without prices, profit or volume',()=>{
+ const rows=priceCheck([...m,{id:3,name:'Unpriced',members:false}],p,{}, {now,minProfit:99999,minVolume:99999,maxAge:1});
+ assert.equal(rows.length,3);assert.equal(rows[2].instantBuy,null);assert.equal(rows[2].volume,null);
+});
+test('price check retains stale price observations and separate timestamps',()=>{
+ const r=priceCheck(m,{1:{high:900,low:800,highTime:now-7200,lowTime:now-60}},v,{now})[0];
+ assert.equal(r.instantBuy,900);assert.equal(r.instantSell,800);assert.equal(r.buyTime,now-7200);assert.equal(r.sellTime,now-60);
+});
+test('price check defaults to all membership types and supports search and F2P filter',()=>{
+ assert.equal(priceCheck(m,p,v,{now}).length,2);
+ assert.equal(priceCheck(m,p,v,{now,membership:'free'}).length,1);
+ assert.equal(priceCheck(m,p,v,{now,query:'MEMBER'}).rows,undefined);
+ assert.equal(priceCheck(m,p,v,{now,query:'MEMBER'})[0].id,2);
+});
+test('price check sorts each trade age by elapsed time and missing last',()=>{
+ const r=[{name:'A',buyTime:90,sellTime:100},{name:'B',buyTime:100,sellTime:90},{name:'C',buyTime:null,sellTime:null}];
+ assert.deepEqual(sortRows(r,'buyTime','asc').map(i=>i.name),['B','A','C']);
+ assert.deepEqual(sortRows(r,'sellTime','desc').map(i=>i.name),['B','A','C']);
 });
