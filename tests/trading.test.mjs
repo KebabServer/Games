@@ -11,3 +11,11 @@ test("missing volume",()=>assert.ok((()=>opportunities(m,p,{},{now}).rows.length
 test("tax rounding and cap",()=>assert.ok((()=>geTax(49)===0&&geTax(1000000000)===5000000&&geTax(500,"Hammer")===0)()));
 test("missing rune price",()=>assert.ok((()=>opportunities(m,{1:p[1]},v,{now}).rows.length===0)()));
 test("one-sided flip volume",()=>assert.ok((()=>opportunities(m,p,{1:{highPriceVolume:100,lowPriceVolume:0}},{now,mode:"flip"}).rows.length===0)()));
+
+test('always ranks highest net profit per item before larger batch profits in both modes',()=>{
+ const now=100000;
+ const items=[{id:1,name:'Expensive',members:false,highalch:1500,limit:1},{id:2,name:'Bulk',members:false,highalch:1100,limit:1000}];
+ const latest={1:{high:1000,low:500,highTime:now,lowTime:now},2:{high:900,low:800,highTime:now,lowTime:now},561:{high:50,highTime:now}};
+ const volumes={1:{highPriceVolume:100,lowPriceVolume:100},2:{highPriceVolume:100,lowPriceVolume:100}};
+ for(const mode of ['alchemy','flip']) assert.deepEqual(opportunities(items,latest,volumes,{now,mode,sort:'batch'}).rows.map(i=>i.id),[1,2]);
+});

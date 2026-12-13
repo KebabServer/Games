@@ -3,7 +3,7 @@ const exempt=new Set(["old school bond","chisel","gardening trowel","glassblowin
 export function geTax(price,name=""){return exempt.has(name.toLowerCase())?0:Math.min(5000000,Math.floor(price*2/100));}
 function fresh(time,now,maxAge){return Number.isFinite(time)&&time>0&&time<=now&&now-time<=maxAge*60;}
 export function opportunities(mapping,latest,hourly,options={}){
-  const {mode="alchemy",membership="free",query="",minProfit=1,minVolume=20,maxAge=60,now=Math.floor(Date.now()/1000),sort="batch",fireStaff=true,casts=1000}=options;
+  const {mode="alchemy",membership="free",query="",minProfit=1,minVolume=20,maxAge=60,now=Math.floor(Date.now()/1000),fireStaff=true,casts=1000}=options;
   const rune=latest["561"]||{},fire=latest["554"]||{};
   const runeCost=Number.isFinite(rune.high)&&rune.high>0&&fresh(rune.highTime,now,maxAge)?rune.high:null;
   const fireCost=fireStaff?0:Number.isFinite(fire.high)&&fire.high>0&&fresh(fire.highTime,now,maxAge)?5*fire.high:null;
@@ -31,6 +31,6 @@ export function opportunities(mapping,latest,hourly,options={}){
     const batch=limit===null?null:profit*limit;
     out.push({...item,cost,output,tax,profit,roi:profit/cost*100,batch,limit,volume,liquidity,observed,hourly:mode==="alchemy"?profit*Math.min(1200,casts):null});
   }
-  out.sort((a,b)=>(b[sort]??-Infinity)-(a[sort]??-Infinity)||b.profit-a.profit||a.name.localeCompare(b.name));
+  out.sort((a,b)=>b.profit-a.profit||a.name.localeCompare(b.name));
   return {rows:out,runeCost,spellCost};
 }

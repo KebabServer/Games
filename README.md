@@ -22,3 +22,5 @@ Run `python3 -m http.server 8000` from the repository root and visit http://loca
 Phase 2 adds High Alchemy and patient flipping scanners. Alchemy includes live nature rune prices and optional fire rune costs. Flipping subtracts estimated 2% GE tax, capped at 5m per item, with a conservative exemption list; bonds excluded. Hourly volumes are fetched at most every five minutes and ignored when older than three hours. Default filters: F2P, positive profit, 20 relevant trades/hour and prices no older than 60 minutes. Estimates are not guaranteed fills; check offers in-game. Phase 3 will add the budget and bond optimizer.
 
 Contextual help: circled question marks open explanations on hover, keyboard focus or tap. Escape or an outside click closes them. See the [GE rules](https://oldschool.runescape.wiki/w/Grand_Exchange) for details.
+
+The compact interface uses a single opportunities table with Alchemy/Flipping modes, always ranked by descending estimated net profit per item. Batch profit remains visible for context. Advanced filters are collapsible.
