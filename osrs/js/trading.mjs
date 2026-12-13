@@ -35,7 +35,7 @@ export function opportunities(mapping,latest,hourly,options={}){
     if(profit<minProfit)continue;
     const limit=Number.isFinite(item.limit)&&item.limit>0?item.limit:null;
     const batch=limit===null?null:profit*limit;
-    out.push({...item,cost,output,tax,profit,alcInsta,alcSlow,flipMargin,roi:profit/cost*100,batch,limit,volume,liquidity,observed,hourly:mode==="alchemy"?profit*Math.min(1200,casts):null});
+    out.push({...item,cost,output,tax,profit,alcInsta,alcSlow,flipMargin,instantBuy:p.high,instantSell:lowFresh?p.low:null,roi:profit/cost*100,batch,limit,volume,liquidity,observed,hourly:mode==="alchemy"?profit*Math.min(1200,casts):null});
   }
   out.sort((a,b)=>b.profit-a.profit||a.name.localeCompare(b.name));
   return {rows:out,runeCost,spellCost};

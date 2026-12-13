@@ -44,3 +44,16 @@ test('negative margin is not clamped to zero',()=>{
  const r=opportunities(m,{...p,1:{...p[1],low:950}},v,{now}).rows[0];
  assert.equal(r.flipMargin,-50);assert.equal(r.alcSlow,50);
 });
+
+test('raw instant-buy and instant-sell prices are independent of rune cost and tax',()=>{
+ for(const mode of ['alchemy','flip']){
+ const r=opportunities(m,p,v,{now,mode,fireStaff:false}).rows[0];
+ assert.equal(r.instantBuy,900);assert.equal(r.instantSell,800);
+ }
+});
+test('stale or missing instant-sell price displays as unavailable',()=>{
+ for(const low of [{low:null,lowTime:null},{low:800,lowTime:now-3601}]){
+ const r=opportunities(m,{...p,1:{...p[1],...low}},v,{now}).rows[0];
+ assert.equal(r.instantBuy,900);assert.equal(r.instantSell,null);
+ }
+});
