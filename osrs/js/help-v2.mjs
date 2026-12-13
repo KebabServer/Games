@@ -1,4 +1,10 @@
 export const HELP = {
+  "lowAlchemy":["Low Alchemy","Requires 21 Magic, one nature rune and three fire runes per cast (or an equipped staff of fire). Gives 31 Magic XP and the item's fixed low-alchemy value. No GE sale fee applies."],
+  "lowInsta":["Low alc profit (insta)","Fixed low-alchemy value minus the observed instant-buy price and Low Alchemy rune costs."],
+  "lowSlow":["Low alc profit (Slow buy)","Fixed low-alchemy value minus the observed instant-sell price and Low Alchemy rune costs. A patient buy offer may not fill."],
+  "lowValue":["Low alch value","Fixed GP returned by Low Level Alchemy, taken from the OSRS Wiki item mapping."],
+  "lowCost":["Low cost including runes","Observed instant-buy price plus one nature rune and three fire runes, or one nature rune if a staff of fire is selected."],
+  "lowHourly":["Low Alchemy cast-rate GP/h","Estimated Low Alchemy profit per cast times selected casts per hour. This theoretical rate does not account for GE limits, item supply or downtime."],
   "alcInsta": ["Alc profit (insta)", "Fixed high alchemy value minus the latest instant-buy price and the spell's rune cost. This is the estimated net GP per cast when buying immediately."],
   "alcSlow": ["Alc profit (Slow buy)", "Fixed high alchemy value minus the latest instant-sell price and the spell's rune cost. This estimates the profit from a patient buy offer near the instant-sell price; a fill is not guaranteed. Missing or stale prices display a dash."],
   "ge": [
@@ -83,7 +89,7 @@ export const HELP = {
   ],
   "nature": [
     "Nature rune cost",
-    "The latest observed instant-buy price of a nature rune, used in every High Alchemy calculation. Stale or missing rune prices prevent alchemy recommendations."
+    "The latest observed instant-buy price of a nature rune, used in every alchemy calculation. Stale or missing rune prices prevent alchemy recommendations."
   ],
   "membership": [
     "Membership filter",
@@ -95,7 +101,7 @@ export const HELP = {
   ],
   "casts": [
     "Casting speed",
-    "Set your expected number of High Alchemy casts per hour. The maximum setting is 1,200; actual speed and item availability may be lower."
+    "Set your expected casts per hour. High Alchemy is capped at 1,200 and Low Alchemy at 2,000 (three game ticks per cast); actual speed and supply may be lower."
   ]
 };
 const tip=document.createElement('div');tip.id='ge-help-tooltip';tip.className='help-tooltip';tip.setAttribute('role','tooltip');tip.hidden=true;
