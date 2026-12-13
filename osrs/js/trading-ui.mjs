@@ -1,9 +1,11 @@
 import {addHelp} from './help-v2.mjs?v=5';
-import {opportunities} from './trading.mjs?v=6';
+import {opportunities,sortRows} from './trading.mjs?v=9';
 const $=id=>document.getElementById(id);
 const fmt=n=>Number.isFinite(n)?n.toLocaleString('en-US'):'—';
 const numeric=(id,fallback,min,max)=>{const s=$(id).value;const n=s===''?fallback:Number(s);return Number.isFinite(n)?Math.min(max,Math.max(min,Math.floor(n))):fallback;};
 const headingHelp={"Instant-buy":"buy","Instant-sell":"sell","Cost incl. runes":"cost","Target buy":"targetBuy","Target sell":"targetSell","Alch value":"alchValue","GE tax":"tax","Alc profit (insta)":"alcInsta","Alc profit (Slow buy)":"alcSlow","Flip profit (net)":"profit","ROI":"roi","4h limit":"limit","Profit / limit":"batch","Cast-rate GP/h":"hourly","1h volume":"volume","Price age":"age"};
+const sortKeys={"Item":"name","Flip profit (net)":"profit","Alc profit (insta)":"alcInsta","Alc profit (Slow buy)":"alcSlow","Instant-buy":"instantBuy","Instant-sell":"instantSell","Cost incl. runes":"cost","Alch value":"output","GE tax":"tax","ROI":"roi","4h limit":"limit","Profit / limit":"batch","Cast-rate GP/h":"hourly","1h volume":"volume","Price age":"age"};
+const sorting={alchemy:{label:'Alc profit (insta)',direction:'desc'},flip:{label:'Flip profit (net)',direction:'desc'}};
 let headingMode=null;
 let mode='alchemy',page=0,mapping=[],latest={},hour=null,latestAt=0;
 function cell(tr,value,tag='td'){const td=document.createElement(tag);td.textContent=value;tr.append(td);return td;}
@@ -12,16 +14,22 @@ function render(){
  const now=Math.floor(Date.now()/1000);
  const volumeUsable=hour&&Number.isFinite(hour.data.timestamp)&&hour.data.timestamp<=now&&now-hour.data.timestamp<=10800;
  const options={mode,membership:$('trade-membership').value,query:$('trade-search').value,minProfit:numeric('trade-min-profit',1,0,1e9),minVolume:numeric('trade-volume',20,0,1e9),maxAge:numeric('trade-age',60,1,1440),fireStaff:$('fire-staff').checked,casts:numeric('casts',1000,1,1200),now};
- const {rows,runeCost,spellCost}=opportunities(mapping,latest,volumeUsable?hour.data.data:{},options);
+ const {rows:filtered,runeCost,spellCost}=opportunities(mapping,latest,volumeUsable?hour.data.data:{},options);
  $('nature-price').textContent=fmt(runeCost)+' GP';$('spell-cost').textContent='Spell cost: '+fmt(spellCost)+' GP';
  $('trade-status').textContent=(latestAt?'Price snapshot: '+new Date(latestAt).toLocaleTimeString():'Waiting for market data')+' · '+(volumeUsable?'Volume hour: '+new Date(hour.data.timestamp*1000).toLocaleString():'Hourly volume unavailable or stale');
  const alch=mode==='alchemy';
  $('alch-settings').hidden=!alch;$('alchemy-tab').setAttribute('aria-pressed',String(alch));$('flip-tab').setAttribute('aria-pressed',String(!alch));
  $('trade-explanation').textContent=alch?'55 Magic required. Compare instant-buy and slow-buy alchemy profit; estimates include rune costs.':'Patient flip: place a buy near the observed instant-sell price, then sell near the instant-buy price. Both sides must be fresh.';
  $('trade-note').textContent=alch?'High alchemy produces 65 Magic XP per cast. Cast-rate estimate ignores item and rune supply constraints.':'Net flip profit is the instant-buy price minus the instant-sell price and GE tax (2%, rounded down, capped at 5m per item). Known exempt items are untaxed; other items are conservatively taxed. Bonds excluded due to special resale rules.';
- $('ranking-label').textContent=alch?'Alc profit (insta) ↓':'Flip profit (net) ↓';
+ const selected=sorting[mode];
+ const rows=sortRows(filtered,sortKeys[selected.label],selected.direction);
+ $('ranking-label').textContent=selected.label+(selected.direction==='asc'?' ↑':' ↓');
  const headings=['Item',...(!alch?['Flip profit (net)']:[]),'Alc profit (insta)','Alc profit (Slow buy)','Instant-buy','Instant-sell',...(alch?['Cost incl. runes','Alch value']:[]),...(!alch?['GE tax']:[]),'ROI','4h limit','Profit / limit',...(alch?['Cast-rate GP/h']:[]),'1h volume','Price age'];
- if(headingMode!==mode){const hr=document.createElement('tr');for(const h of headings){const th=cell(hr,h,'th');if(h===(alch?'Alc profit (insta)':'Flip profit (net)'))th.setAttribute('aria-sort','descending');if(headingHelp[h])addHelp(th,headingHelp[h]);}$('trade-head').replaceChildren(hr);headingMode=mode;}
+ if(headingMode!==mode){const hr=document.createElement('tr');for(const h of headings){const th=document.createElement('th');th.scope='col';th.dataset.sortLabel=h;const b=document.createElement('button');b.type='button';b.className='sort-header';b.textContent=h;const indicator=document.createElement('span');indicator.className='sort-indicator';indicator.setAttribute('aria-hidden','true');b.append(indicator);th.append(b);hr.append(th);
+ b.addEventListener('click',()=>{const current=sorting[mode];sorting[mode]={label:h,direction:current.label===h?(current.direction==='asc'?'desc':'asc'):(h==='Item'||h==='Price age'?'asc':'desc')};page=0;render();});
+ if(headingHelp[h])addHelp(th,headingHelp[h]);
+ }$('trade-head').replaceChildren(hr);headingMode=mode;}
+ for(const th of $('trade-head').querySelectorAll('th[data-sort-label]')){const active=th.dataset.sortLabel===selected.label;const btn=th.querySelector('.sort-header');if(active)th.setAttribute('aria-sort',selected.direction==='asc'?'ascending':'descending');else th.removeAttribute('aria-sort');btn.querySelector('.sort-indicator').textContent=active?(selected.direction==='asc'?' ↑':' ↓'):' ↕';btn.setAttribute('aria-label',th.dataset.sortLabel+', sort '+(active?(selected.direction==='asc'?'descending':'ascending'):(th.dataset.sortLabel==='Item'||th.dataset.sortLabel==='Price age'?'ascending':'descending')));}
  const pages=Math.max(1,Math.ceil(rows.length/50));page=Math.max(0,Math.min(page,pages-1));$('trade-count').textContent=fmt(rows.length)+' matching opportunities';$('trade-page').textContent=(page+1)+' / '+pages;$('trade-prev').disabled=page===0;$('trade-next').disabled=page>=pages-1;
  const fragment=document.createDocumentFragment();
  for(const r of rows.slice(page*50,page*50+50)){const tr=document.createElement('tr');const td=document.createElement('td');const a=document.createElement('a');a.textContent=r.name;a.href='https://oldschool.runescape.wiki/w/'+encodeURIComponent(r.name.replaceAll(' ','_'));a.target='_blank';a.rel='noopener noreferrer';td.append(a);tr.append(td);
