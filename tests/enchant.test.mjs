@@ -1,0 +1,12 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {calculateEnchant,RECIPES} from '../osrs/js/enchant.mjs';
+const now=100000;
+const map=[{id:1,name:'Sapphire amulet',limit:50},{id:2,name:'Amulet of magic'},{id:3,name:'Topaz amulet'},{id:4,name:'Burning amulet(5)'},{id:5,name:'Zenyte amulet'},{id:6,name:'Amulet of torture'}];
+const q=(high,low=high)=>({high,low,highTime:now,lowTime:now});
+const prices={1:q(500,450),2:q(900,800),3:q(200),4:q(600),5:q(1000),6:q(5000),564:q(100),555:q(5),554:q(4),565:q(20),566:q(30)};
+test('four F2P and six member recipes',()=>{assert.equal(RECIPES.length,10);assert.equal(calculateEnchant(map,prices,{now}).length,4);assert.equal(calculateEnchant(map,prices,{now,membership:'members'}).length,6);});
+test('instant enchanting profit after rune costs and tax',()=>{const r=calculateEnchant(map,prices,{now})[0];assert.equal(r.profit,184);assert.equal(r.tax,16);assert.equal(r.capital,60000);assert.equal(r.overLimit,true);assert.equal(r.xpHourly,17500);});
+test('patient buy and sell, no staff',()=>{const r=calculateEnchant(map,prices,{now,buy:'low',sell:'high',staff:false})[0];assert.equal(r.runeCost,105);assert.equal(r.profit,327);});
+test('burning amulet produced with five charges',()=>{const r=calculateEnchant(map,prices,{now,membership:'all'}).find(r=>r.tier===3&&r.members);assert.equal(r.outputId,4);assert.equal(r.profit,288);});
+test('blood and soul runes cannot be supplied by elemental staff',()=>{const r=calculateEnchant(map,prices,{now,membership:'all'}).find(r=>r.tier===7);assert.equal(r.runeCost,1100);assert.equal(r.profit,2800);});
+test('stale prices suppress only profit',()=>{const r=calculateEnchant(map,{...prices,1:{...prices[1],highTime:now-3601}},{now})[0];assert.equal(r.buyPrice,500);assert.equal(r.profit,null);});
+test('magic level filters and missing observations stay visible',()=>{const r=calculateEnchant([],{}, {now,level:7});assert.equal(r.length,1);assert.equal(r[0].profit,null);});
