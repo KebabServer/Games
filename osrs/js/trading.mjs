@@ -23,6 +23,7 @@ export function opportunities(mapping,latest,hourly,options={}){
     const lowFresh=Number.isFinite(p.low)&&p.low>0&&fresh(p.lowTime,now,maxAge);
     const alchValue=lowMode?item.lowalch:item.highalch;
     const canAlch=spellCost!==null&&Number.isFinite(alchValue)&&alchValue>0&&item.id!==561&&(fireStaff||item.id!==554);
+    const maxAlcBuy=alchMode&&canAlch?Math.floor(alchValue-spellCost):null;
     const alcInsta=canAlch?alchValue-p.high-spellCost:null;
     const alcSlow=canAlch&&lowFresh?alchValue-p.low-spellCost:null;
     const flipMargin=lowFresh?p.high-p.low:null;
@@ -37,7 +38,7 @@ export function opportunities(mapping,latest,hourly,options={}){
     if(profit<minProfit)continue;
     const limit=Number.isFinite(item.limit)&&item.limit>0?item.limit:null;
     const batch=limit===null?null:profit*limit;
-    out.push({...item,cost,output,tax,profit,alcInsta,alcSlow,flipMargin,instantBuy:p.high,instantSell:lowFresh?p.low:null,roi:profit/cost*100,batch,limit,volume,liquidity,observed,hourly:alchMode?profit*Math.min(lowMode?2000:1200,casts):null});
+    out.push({...item,cost,output,tax,profit,alcInsta,alcSlow,maxAlcBuy,flipMargin,instantBuy:p.high,instantSell:lowFresh?p.low:null,roi:profit/cost*100,batch,limit,volume,liquidity,observed,hourly:alchMode?profit*Math.min(lowMode?2000:1200,casts):null});
   }
   out.sort((a,b)=>b.profit-a.profit||a.name.localeCompare(b.name));
   return {rows:out,runeCost,spellCost};
