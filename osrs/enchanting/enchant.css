@@ -1,0 +1,1 @@
+.enchant-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}.staff-option{align-self:end;min-height:33px}.table-wrap th{white-space:nowrap}.table-wrap td{white-space:nowrap}.enchant-filters .help-icon{padding:0}@media(max-width:700px){.enchant-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
