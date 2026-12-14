@@ -46,3 +46,5 @@ Amulet Enchanting: /Games/osrs/enchanting/ — separate static calculator with t
 High and Low Alchemy include a sortable Max alc b/o (maximum break-even buy price) column: floor(fixed alchemy value − current spell rune cost). It respects the staff setting and is not shown in Flipping or Price Check.
 
 Both calculators share a saved Auto-refresh preference: 15, 30 (default), 60, 120 or 300 seconds, or Manual only. Changes apply immediately, including across tabs. Initial load still fetches prices in Manual only mode. Manual refresh has a 15-second minimum cooldown and cannot overlap a running request. Hidden tabs pause automatic polling. Hourly volumes and mapping retain their original cache schedules. Faster polling does not ensure fresher source data.
+
+Click an item name in any scanner or enchanting table to copy its exact GE name instead of opening the Wiki. The last selected row stays highlighted across price refreshes, sorting and filtering within the page session; clicking another item moves the highlight. Both names in an enchanting recipe can be copied independently. A status message reports clipboard success or failure.
