@@ -42,3 +42,5 @@ The Refresh button requests the latest price feed immediately when available, su
 Options & advanced filters includes Disable hourly volume (unchecked by default). When enabled, the setting hides the volume column and minimum-volume filter in all modes, bypasses the liquidity filter and skips future hourly-volume API requests. The setting is saved in localStorage. Price polling continues every 30 seconds; re-enable volume to resume loading it on the next refresh.
 
 Amulet Enchanting: /Games/osrs/enchanting/ — separate static calculator with ten amulet recipes, F2P default, Magic level, quantity, staff, instant/patient price selection, estimated tax, profit, ROI, capital, XP and cast-rate estimates. Uses the shared Wiki API and browser cache with 30-second polling, and excludes stale inputs from profit estimates. No database or backend.
+
+High and Low Alchemy include a sortable Max alc b/o (maximum break-even buy price) column: floor(fixed alchemy value − current spell rune cost). It respects the staff setting and is not shown in Flipping or Price Check.
