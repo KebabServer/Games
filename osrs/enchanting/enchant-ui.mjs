@@ -1,3 +1,4 @@
+import {createItemSelection} from '../js/item-copy.mjs?v=1';
 import {autoDue,manualReady,bindRefreshPreference} from '../js/refresh.mjs?v=1';
 import {loadMapping,loadLatest,cachedLatest,readCache} from '../js/api.mjs';
 import {validMapping} from '../js/market.mjs';
@@ -5,6 +6,7 @@ import {addHelp} from '../js/help-v2.mjs?v=11';
 import {sortRows} from '../js/trading.mjs';
 import {calculateEnchant} from '../js/enchant.mjs?v=1';
 const $=id=>document.getElementById(id);
+const itemSelection=createItemSelection($('rows'),$('copy-status'));
 const fmt=n=>Number.isFinite(n)?n.toLocaleString('en-US',{maximumFractionDigits:2}):'—';
 const numeric=(id,d,min,max)=>{const s=$(id).value,n=s===''?d:Number(s);return Number.isFinite(n)?Math.min(max,Math.max(min,Math.floor(n))):d;};
 const columns=[
@@ -13,14 +15,14 @@ const columns=[
 let mapping=[],latest={},lastFetch=null,lastAttempt=0,busy=false,sort='profit',direction='desc';
 const intervalSeconds=bindRefreshPreference($('refresh-interval'),$('refresh-description'),poll);
 function cell(tr,value){const td=document.createElement('td');td.textContent=value;tr.append(td);return td;}
-function itemLink(tr,name){const td=cell(tr,'');const a=document.createElement('a');a.textContent=name;a.href='https://oldschool.runescape.wiki/w/'+encodeURIComponent(name.replaceAll(' ','_'));a.target='_blank';a.rel='noopener noreferrer';td.append(a);}
+function itemLink(tr,key,name){const td=cell(tr,'');td.append(itemSelection.button(tr,key,name));}
 function render(){
  const opts={membership:$('membership').value,level:numeric('level',99,1,99),quantity:numeric('quantity',100,1,1000000),casts:numeric('casts',1000,1,6000),buy:$('buy').value,sell:$('sell').value,staff:$('staff').checked,maxAge:numeric('max-age',60,1,1440)};
  const rows=sortRows(calculateEnchant(mapping,latest,opts),sort,direction);
  $('count').textContent=rows.length+' recipes';$('ranking').textContent=columns.find(c=>c[1]===sort)[0]+(direction==='asc'?' ↑':' ↓');
  for(const th of $('head').querySelectorAll('th')){const active=th.dataset.key===sort;if(active)th.setAttribute('aria-sort',direction==='asc'?'ascending':'descending');else th.removeAttribute('aria-sort');th.querySelector('.sort-indicator').textContent=active?(direction==='asc'?' ↑':' ↓'):' ↕';}
  const fragment=document.createDocumentFragment();
- for(const r of rows){const tr=document.createElement('tr');itemLink(tr,r.input);itemLink(tr,r.output);
+ for(const r of rows){const tr=document.createElement('tr');itemLink(tr,r.input,r.input);itemLink(tr,r.input,r.output);
  for(const [,key] of columns.slice(2)){const value=r[key];const td=cell(tr,fmt(value)+(key==='roi'&&value!==null?'%':''));if(['profit','batchProfit','hourly'].includes(key)&&Number.isFinite(value))td.className=value>0?'profit':value<0?'negative-profit':'';if(key==='runeCost')td.title=r.runeText;if(key==='capital'&&r.overLimit){td.textContent+=' ⚠';td.title='Requested quantity exceeds the item’s four-hour buy limit.';}if(key==='profit'&&!r.fresh)td.title='Missing or stale trade or rune price; adjust max price age if appropriate.';}
  fragment.append(tr);}
  if(!rows.length){const tr=document.createElement('tr');cell(tr,'No recipes match the selected Magic level and membership.').colSpan=columns.length;fragment.append(tr);}
