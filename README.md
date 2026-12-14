@@ -7,7 +7,7 @@ Static gaming utilities hosted by GitHub Pages.
 A browser-only Grand Exchange market viewer. No backend, database, accounts, API keys, or build step.
 
 - Free-to-play filter enabled by default; members toggle, text search, sortable prices and buy limits.
-- Bulk OSRS Wiki v2 mapping and latest price requests; 30-second refresh while visible, with retry cooldown and local browser cache.
+- Bulk OSRS Wiki v2 mapping and latest price requests; configurable refresh while visible (30 seconds by default), with retry cooldown and local browser cache.
 - Price timestamps represent observed trades, not guaranteed executable prices. Missing data is shown as unavailable.
 - Source: [OSRS Wiki real-time prices](https://oldschool.runescape.wiki/w/RuneScape:Real-time_Prices).
 
@@ -37,10 +37,12 @@ Low Alchemy is an optional third mode, hidden by default. Enable Show Low Alchem
 
 Price Check mode reuses the same table and includes all mapped GE items, independent of profit, trade volume and freshness. It defaults to all membership types, with a separate membership selection from trading modes. Prices and their ages are displayed independently; no observation is shown as a dash. All columns remain sortable.
 
-The Refresh button requests the latest price feed immediately when available, subject to the same 30-second cooldown as automatic polling. The adjacent elapsed-time indicator updates every second from the last successful price fetch timestamp, including when displaying a cached snapshot. Failed requests do not reset it.
+The Refresh button requests the latest price feed immediately when available, subject to a 15-second minimum cooldown. The adjacent elapsed-time indicator updates every second from the last successful price fetch timestamp, including when displaying a cached snapshot. Failed requests do not reset it.
 
-Options & advanced filters includes Disable hourly volume (unchecked by default). When enabled, the setting hides the volume column and minimum-volume filter in all modes, bypasses the liquidity filter and skips future hourly-volume API requests. The setting is saved in localStorage. Price polling continues every 30 seconds; re-enable volume to resume loading it on the next refresh.
+Options & advanced filters includes Disable hourly volume (unchecked by default). When enabled, the setting hides the volume column and minimum-volume filter in all modes, bypasses the liquidity filter and skips future hourly-volume API requests. The setting is saved in localStorage. Price polling continues at the selected interval; re-enable volume to resume loading it on the next refresh.
 
-Amulet Enchanting: /Games/osrs/enchanting/ — separate static calculator with ten amulet recipes, F2P default, Magic level, quantity, staff, instant/patient price selection, estimated tax, profit, ROI, capital, XP and cast-rate estimates. Uses the shared Wiki API and browser cache with 30-second polling, and excludes stale inputs from profit estimates. No database or backend.
+Amulet Enchanting: /Games/osrs/enchanting/ — separate static calculator with ten amulet recipes, F2P default, Magic level, quantity, staff, instant/patient price selection, estimated tax, profit, ROI, capital, XP and cast-rate estimates. Uses the shared Wiki API and browser cache with configurable polling, and excludes stale inputs from profit estimates. No database or backend.
 
 High and Low Alchemy include a sortable Max alc b/o (maximum break-even buy price) column: floor(fixed alchemy value − current spell rune cost). It respects the staff setting and is not shown in Flipping or Price Check.
+
+Both calculators share a saved Auto-refresh preference: 15, 30 (default), 60, 120 or 300 seconds, or Manual only. Changes apply immediately, including across tabs. Initial load still fetches prices in Manual only mode. Manual refresh has a 15-second minimum cooldown and cannot overlap a running request. Hidden tabs pause automatic polling. Hourly volumes and mapping retain their original cache schedules. Faster polling does not ensure fresher source data.
