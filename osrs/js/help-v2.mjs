@@ -1,4 +1,5 @@
 export const HELP = {
+  "maxAlcBuy":["Maximum alchemy buyout (break-even)","The most GP you can pay for one item without making a loss from the selected alchemy spell: fixed alchemy value minus the current rune cost, rounded down to whole GP. Includes fire runes if no staff of fire is selected. Buying below this amount makes a profit; buying above it makes a loss. No GE sale tax applies to alchemy. A zero or negative amount means no positive purchase price can break even."],
  "priceCheck":["Price Check","All items in the GE item mapping are searchable, even if they make a loss, have no recent trades or lack a price. The membership filter still applies. Older observations remain visible, with separate price ages."],
  "buyAge":["Buy price age","Time elapsed since the last observed instant-buy trade. A dash means no valid timestamp is available."],
  "sellAge":["Sell price age","Time elapsed since the last observed instant-sell trade. A dash means no valid timestamp is available."],
