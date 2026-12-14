@@ -1,3 +1,4 @@
+import {autoDue,manualReady,bindRefreshPreference} from '../js/refresh.mjs?v=1';
 import {loadMapping,loadLatest,cachedLatest,readCache} from '../js/api.mjs';
 import {validMapping} from '../js/market.mjs';
 import {addHelp} from '../js/help-v2.mjs?v=11';
@@ -10,6 +11,7 @@ const columns=[
  ['Input amulet','name'],['Enchanted amulet','output'],['Magic lvl','level'],['Net profit','profit','profit'],['Buy price','buyPrice'],['Sell price','sellPrice'],['Runes / cast','runeCost'],['GE tax','tax','tax'],['ROI','roi','roi'],['4h limit','limit','limit'],['Batch capital','capital'],['Batch profit','batchProfit'],['GP/h','hourly'],['XP/h','xpHourly'],['XP / cast','xp'],['Buy age (min)','buyAge'],['Sell age (min)','sellAge']
 ];
 let mapping=[],latest={},lastFetch=null,lastAttempt=0,busy=false,sort='profit',direction='desc';
+const intervalSeconds=bindRefreshPreference($('refresh-interval'),$('refresh-description'),poll);
 function cell(tr,value){const td=document.createElement('td');td.textContent=value;tr.append(td);return td;}
 function itemLink(tr,name){const td=cell(tr,'');const a=document.createElement('a');a.textContent=name;a.href='https://oldschool.runescape.wiki/w/'+encodeURIComponent(name.replaceAll(' ','_'));a.target='_blank';a.rel='noopener noreferrer';td.append(a);}
 function render(){
@@ -28,10 +30,11 @@ const hr=document.createElement('tr');for(const [label,key,help] of columns){con
 $('head').append(hr);
 for(const id of ['membership','level','quantity','casts','buy','sell','staff','max-age'])$(id).addEventListener('input',render);
 function apply(m,p){mapping=m.data;latest=p.data.data;lastFetch=p.at;render();tick();}
-function tick(){const sec=lastFetch===null?null:Math.max(0,Math.floor((Date.now()-lastFetch)/1000));$('refresh-age').textContent=sec===null?'Not refreshed yet':sec<60?sec+'s ago':Math.floor(sec/60)+'m '+sec%60+'s ago';$('refresh').disabled=busy||Date.now()-lastAttempt<30000;}
-async function refresh(){if(busy||Date.now()-lastAttempt<30000)return;busy=true;lastAttempt=Date.now();tick();$('status').textContent='Refreshing…';
+function tick(){const sec=lastFetch===null?null:Math.max(0,Math.floor((Date.now()-lastFetch)/1000));$('refresh-age').textContent=sec===null?'Not refreshed yet':sec<60?sec+'s ago':Math.floor(sec/60)+'m '+sec%60+'s ago';$('refresh').disabled=!manualReady(lastAttempt,Date.now(),busy);}
+async function refresh(){if(!manualReady(lastAttempt,Date.now(),busy))return;busy=true;lastAttempt=Date.now();tick();$('status').textContent='Refreshing…';
  try{const [m,p]=await Promise.all([loadMapping(),loadLatest()]);apply(m,p);$('status').textContent='Live price feed';}
  catch(e){const m=readCache('mapping',validMapping),p=cachedLatest();if(m&&p){apply(m,p);$('status').textContent='Live feed unavailable — showing cached prices';}else $('status').textContent='Market feed unavailable: '+e.message;}
  finally{busy=false;tick();}
 }
-$('refresh').addEventListener('click',refresh);const m=readCache('mapping',validMapping),p=cachedLatest();if(m&&p){apply(m,p);$('status').textContent='Cached snapshot';}else render();refresh();setInterval(tick,1000);setInterval(()=>{if(!document.hidden)refresh();},30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();refresh();}});
+$('refresh').addEventListener('click',refresh);const m=readCache('mapping',validMapping),p=cachedLatest();if(m&&p){apply(m,p);$('status').textContent='Cached snapshot';}else render();refresh();setInterval(poll,1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll();});
+function poll(){tick();if(autoDue(intervalSeconds(),lastAttempt,Date.now(),busy,document.hidden))refresh();}
