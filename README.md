@@ -40,3 +40,5 @@ Price Check mode reuses the same table and includes all mapped GE items, indepen
 The Refresh button requests the latest price feed immediately when available, subject to the same 30-second cooldown as automatic polling. The adjacent elapsed-time indicator updates every second from the last successful price fetch timestamp, including when displaying a cached snapshot. Failed requests do not reset it.
 
 Options & advanced filters includes Disable hourly volume (unchecked by default). When enabled, the setting hides the volume column and minimum-volume filter in all modes, bypasses the liquidity filter and skips future hourly-volume API requests. The setting is saved in localStorage. Price polling continues every 30 seconds; re-enable volume to resume loading it on the next refresh.
+
+Amulet Enchanting: /Games/osrs/enchanting/ — separate static calculator with ten amulet recipes, F2P default, Magic level, quantity, staff, instant/patient price selection, estimated tax, profit, ROI, capital, XP and cast-rate estimates. Uses the shared Wiki API and browser cache with 30-second polling, and excludes stale inputs from profit estimates. No database or backend.
