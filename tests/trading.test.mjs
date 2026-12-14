@@ -119,3 +119,23 @@ test('price check sorts each trade age by elapsed time and missing last',()=>{
  assert.deepEqual(sortRows(r,'buyTime','asc').map(i=>i.name),['B','A','C']);
  assert.deepEqual(sortRows(r,'sellTime','desc').map(i=>i.name),['B','A','C']);
 });
+
+test('High Alchemy max buyout equals fixed alch value minus rune cost',()=>{
+ const r=opportunities(m,p,v,{now}).rows[0];assert.equal(r.maxAlcBuy,1000);assert.equal(r.maxAlcBuy-r.instantBuy,r.alcInsta);assert.equal(r.maxAlcBuy-r.instantSell,r.alcSlow);
+});
+test('max buyout includes the right fire-rune quantity for each spell',()=>{
+ const item=[{...m[0],lowalch:1050}];
+ assert.equal(opportunities(item,p,v,{now,fireStaff:false}).rows[0].maxAlcBuy,975);
+ assert.equal(opportunities(item,p,v,{now,mode:'lowalchemy',fireStaff:false}).rows[0].maxAlcBuy,935);
+ assert.equal(opportunities(item,p,v,{now,mode:'lowalchemy'}).rows[0].maxAlcBuy,950);
+});
+test('buying at max buyout exactly breaks even',()=>{
+ const latest={...p,1:{...p[1],high:1000}};
+ const r=opportunities(m,latest,v,{now,minProfit:0}).rows[0];assert.equal(r.maxAlcBuy,1000);assert.equal(r.profit,0);
+});
+test('max buyout is not offered as a flipping metric',()=>{
+ assert.equal(opportunities(m,p,v,{now,mode:'flip'}).rows[0].maxAlcBuy,null);
+});
+test('max buyout sorts numerically',()=>{
+ assert.deepEqual(sortRows([{name:'A',maxAlcBuy:12},{name:'B',maxAlcBuy:50},{name:'C',maxAlcBuy:null}],'maxAlcBuy','desc').map(i=>i.name),['B','A','C']);
+});
