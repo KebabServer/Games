@@ -19,3 +19,5 @@
 #volume-filter[hidden]{display:none!important}
 
 .refresh-interval{display:flex;flex-direction:column;gap:2px;font-size:10px;white-space:nowrap}.refresh-interval select{font-size:12px;padding:4px 6px}.refresh-controls{justify-content:flex-end}@media(max-width:650px){.refresh-interval{align-items:center}.refresh-interval select{max-width:100%}}
+
+.item-copy{background:none;border:0;border-radius:2px;color:inherit;padding:0;font:inherit;text-align:inherit;cursor:pointer;white-space:nowrap}.item-copy:hover{color:var(--gold);text-decoration:underline}.table-wrap tbody tr.selected-item td{background:#36301c;border-bottom-color:#73602e}.table-wrap tbody tr.selected-item td:first-child{box-shadow:inset 3px 0 var(--gold)}.selected-item .item-copy{color:#f3d37d;font-weight:650}.copy-status{font-size:11px;margin:3px 0 5px;min-height:1.5em;overflow-wrap:anywhere}
