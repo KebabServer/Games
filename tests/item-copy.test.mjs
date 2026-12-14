@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {copyItemName,createItemSelection} from '../osrs/js/item-copy.mjs';
+test('copies the exact name via Clipboard API',async()=>{let copied;assert.equal(await copyItemName('Rune sword',{writeText:async name=>{copied=name;}},null),true);assert.equal(copied,'Rune sword');});
+test('reports failure when clipboard unavailable',async()=>{assert.equal(await copyItemName('Rune sword',{writeText:async()=>{throw Error('denied');}},null),false);});
+test('falls back to selecting text when Clipboard API fails',async()=>{const field={style:{},setAttribute(){},focus(){},select(){},setSelectionRange(){},remove(){}};const doc={body:{append(){}},createElement(){return field;},execCommand(cmd){return cmd==='copy'&&field.value==='Amulet of magic';}};assert.equal(await copyItemName('Amulet of magic',{writeText:async()=>{throw Error('denied');}},doc),true);});
