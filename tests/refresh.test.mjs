@@ -1,0 +1,5 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {normalizeInterval,autoDue,manualReady} from '../osrs/js/refresh.mjs';
+test('valid refresh choices and defaults',()=>{for(const n of [15,30,60,120,300,0])assert.equal(normalizeInterval(String(n)),n);for(const n of [null,undefined,'','5','junk'])assert.equal(normalizeInterval(n),30);});
+test('automatic polling follows selected interval and last request',()=>{assert.equal(autoDue(15,100000,114999,false,false),false);assert.equal(autoDue(15,100000,115000,false,false),true);assert.equal(autoDue(60,100000,130000,false,false),false);assert.equal(autoDue(60,100000,160000,false,false),true);});
+test('manual-only, busy and hidden prevent automatic refresh',()=>{assert.equal(autoDue(0,100000,500000,false,false),false);assert.equal(autoDue(15,100000,500000,true,false),false);assert.equal(autoDue(15,100000,500000,false,true),false);});
+test('manual refresh has independent 15 second floor and cannot overlap',()=>{assert.equal(manualReady(100000,114999,false),false);assert.equal(manualReady(100000,115000,false),true);assert.equal(manualReady(100000,500000,true),false);});
