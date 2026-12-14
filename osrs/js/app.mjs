@@ -1,15 +1,16 @@
+import {autoDue,manualReady,bindRefreshPreference} from './refresh.mjs?v=1';
 import {mergeMarket,validMapping} from './market.mjs';
 import {loadMapping,loadLatest,cachedLatest,readCache,loadHourly,cachedHourly} from './api.mjs';
 import {updateTrading,hourlyVolumeEnabled} from './trading-ui.mjs?v=15';
 const $=id=>document.getElementById(id);
 const fmt=n=>Number.isFinite(n)?n.toLocaleString('en-US'):'—';
-const REFRESH_MS=30000;
+const intervalSeconds=bindRefreshPreference($('refresh-interval'),$('refresh-description'),poll);
 let busy=false,lastAttempt=0,lastPriceFetch=null;
 function updateRefreshAge(){
   const elapsed=lastPriceFetch===null?null:Math.max(0,Math.floor((Date.now()-lastPriceFetch)/1000));
   const label=elapsed===null?'Not refreshed yet':elapsed<60?elapsed+'s ago':elapsed<3600?Math.floor(elapsed/60)+'m '+elapsed%60+'s ago':elapsed<86400?Math.floor(elapsed/3600)+'h '+Math.floor(elapsed%3600/60)+'m ago':Math.floor(elapsed/86400)+'d '+Math.floor(elapsed%86400/3600)+'h ago';
   const el=$('refresh-age');el.textContent=label;el.title=lastPriceFetch===null?'No successful price fetch yet':'Last successful price fetch: '+new Date(lastPriceFetch).toLocaleString();
-  $('refresh').disabled=busy||Date.now()-lastAttempt<REFRESH_MS;
+  $('refresh').disabled=!manualReady(lastAttempt,Date.now(),busy);
 }
 
 function apply(mapping,latest,hour=hourlyVolumeEnabled()?cachedHourly():null){
@@ -24,9 +25,10 @@ function status(message){$('status').textContent=message;}
 async function refresh(){
   if(busy||Date.now()-lastAttempt<REFRESH_MS)return;busy=true;lastAttempt=Date.now();$('refresh').disabled=true;status('Refreshing…');
   try{const [mapping,latest,hour]=await Promise.all([loadMapping(),loadLatest(),hourlyVolumeEnabled()?loadHourly():Promise.resolve(null)]);apply(mapping,latest,hour);status(Date.now()-mapping.at>86400000?'Cached item metadata':'Live feed');}
-  catch(e){const mapping=readCache('mapping',validMapping),latest=cachedLatest();if(mapping&&latest){apply(mapping,latest);status('Live feed unavailable — showing cached prices');}else{status('Market feed unavailable: '+e.message+'. Retry in 30 seconds.');}}
+  catch(e){const mapping=readCache('mapping',validMapping),latest=cachedLatest();if(mapping&&latest){apply(mapping,latest);status('Live feed unavailable — showing cached prices');}else{status('Market feed unavailable: '+e.message+'. Use Refresh to retry, or wait for the next automatic update.');}}
   finally{busy=false;updateRefreshAge();}
 }
 $('refresh').addEventListener('click',refresh);
 const mapping=readCache('mapping',validMapping),latest=cachedLatest();if(mapping&&latest){apply(mapping,latest);status('Cached snapshot');}
-updateRefreshAge();refresh();setInterval(updateRefreshAge,1000);setInterval(()=>{if(!document.hidden)refresh();},REFRESH_MS);document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateRefreshAge();refresh();}});
+function poll(){updateRefreshAge();if(autoDue(intervalSeconds(),lastAttempt,Date.now(),busy,document.hidden))refresh();}
+updateRefreshAge();refresh();setInterval(poll,1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll();});
