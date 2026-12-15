@@ -1,0 +1,11 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {smartFlipping} from '../osrs/js/smart-flipping.mjs';
+const now=100000,m=[{id:1,name:'Rare',members:false,limit:2},{id:2,name:'Bulk',members:false,limit:10000},{id:3,name:'Member',members:true,limit:100},{id:13190,name:'Old school bond',members:false,limit:100}];
+const quote=(high,low,t=now)=>({high,low,highTime:t,lowTime:t});
+const p={1:quote(3000,1000),2:quote(120,100),3:quote(200,100),13190:quote(200,100)};
+const v={1:{highPriceVolume:100,lowPriceVolume:100},2:{highPriceVolume:4000,lowPriceVolume:3000},3:{highPriceVolume:1000,lowPriceVolume:1000},13190:{highPriceVolume:1000,lowPriceVolume:1000}};
+test('ranks batch profit with tax and bottleneck liquidity',()=>{const r=smartFlipping(m,p,v,{now}).rows;assert.equal(r[0].id,2);assert.equal(r[0].quantity,300);assert.equal(r[0].tax,2);assert.equal(r[0].planProfit,5400);assert.equal(r[0].capital,30000);assert.equal(r[1].quantity,2);});
+test('caps budget and buy limit independently',()=>{const r=smartFlipping(m,p,v,{now,budget:550}).rows[0];assert.equal(r.quantity,5);assert.equal(r.capital,500);});
+test('conservative averages narrow spread; disabling restores observed spread',()=>{const h={...v,2:{...v[2],avgLowPrice:105,avgHighPrice:115}};const r=smartFlipping(m,p,h,{now}).rows.find(r=>r.id===2);assert.equal(r.targetBuy,105);assert.equal(r.targetSell,115);assert.equal(r.profit,8);assert.equal(smartFlipping(m,p,h,{now,conservative:false}).rows.find(r=>r.id===2).profit,18);});
+test('stale or absent price on either side is excluded',()=>{assert.equal(smartFlipping(m,{...p,2:{...p[2],lowTime:now-601}},v,{now}).rows.some(r=>r.id===2),false);});
+test('insufficient ROI and tax loss are excluded',()=>{assert.equal(smartFlipping(m,p,v,{now,minRoi:20}).rows.some(r=>r.id===2),false);assert.equal(smartFlipping(m,{...p,2:quote(101,100)},v,{now}).rows.some(r=>r.id===2),false);});
+test('volume disabled uses budget and limit only; bonds excluded',()=>{const rows=smartFlipping(m,p,{}, {now,volumeEnabled:false,membership:'all'}).rows;assert.equal(rows.find(r=>r.id===2).quantity,10000);assert.equal(rows.some(r=>r.id===13190),false);assert.equal(rows.some(r=>r.id===3),true);assert.equal(smartFlipping(m,p,{}, {now}).rows.length,0);});
