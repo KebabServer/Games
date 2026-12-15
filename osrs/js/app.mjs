@@ -1,7 +1,7 @@
 import {autoDue,manualReady,bindRefreshPreference} from './refresh.mjs?v=1';
 import {mergeMarket,validMapping} from './market.mjs';
 import {loadMapping,loadLatest,cachedLatest,readCache,loadHourly,cachedHourly} from './api.mjs';
-import {updateTrading,hourlyVolumeEnabled} from './trading-ui.mjs?v=20';
+import {updateTrading,hourlyVolumeEnabled} from './trading-ui.mjs?v=21';
 const $=id=>document.getElementById(id);
 const fmt=n=>Number.isFinite(n)?n.toLocaleString('en-US'):'—';
 const intervalSeconds=bindRefreshPreference($('refresh-interval'),$('refresh-description'),poll);
