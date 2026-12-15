@@ -1,0 +1,11 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {smartAlchemy} from '../osrs/js/smart-alchemy.mjs';
+const now=100000,items=[{id:1,name:'Rare',members:false,highalch:3000,limit:2},{id:2,name:'Bulk',members:false,highalch:300,limit:500},{id:3,name:'Patient only',members:false,highalch:250,limit:100}];
+const quote=(high,low=high,t=now)=>({high,low,highTime:t,lowTime:t});
+const p={1:quote(1000),2:quote(100,80),3:quote(200,100),561:quote(50),554:quote(5)};
+const v={1:{highPriceVolume:100,lowPriceVolume:100},2:{highPriceVolume:1000,lowPriceVolume:2000},3:{highPriceVolume:100,lowPriceVolume:500}};
+test('ranks actionable batch profit above per-item profit',()=>{const r=smartAlchemy(items,p,v,{now}).rows;assert.equal(r[0].id,2);assert.equal(r[0].quantity,100);assert.equal(r[0].planProfit,15000);assert.equal(r[1].quantity,2);});
+test('patient offers can find items not profitable on instant buy',()=>{const r=smartAlchemy(items,p,v,{now,method:'patient'}).rows.find(r=>r.id===3);assert.equal(r.target,100);assert.equal(r.profit,100);assert.equal(r.quantity,50);});
+test('caps capital including rune cost and respects fire staff',()=>{const r=smartAlchemy(items,p,v,{now,budget:1000,fireStaff:false}).rows.find(r=>r.id===2);assert.equal(r.quantity,5);assert.equal(r.capital,875);assert.equal(r.maxAlcBuy,225);});
+test('stale selected prices and rune prices excluded',()=>{assert.equal(smartAlchemy(items,{...p,2:quote(100,80,now-601)},v,{now}).rows.some(r=>r.id===2),false);assert.equal(smartAlchemy(items,{...p,561:quote(50,50,now-601)},v,{now}).rows.length,0);});
+test('disabled volume bypasses missing volume but preserves budget and limits',()=>{assert.equal(smartAlchemy(items,p,{}, {now}).rows.length,0);const r=smartAlchemy(items,p,{}, {now,volumeEnabled:false,casts:50}).rows.find(r=>r.id===2);assert.equal(r.quantity,50);assert.equal(r.sideVolume,null);});
+test('minimum profit and selected side volume apply',()=>{assert.equal(smartAlchemy(items,p,v,{now,minProfit:151}).rows.some(r=>r.id===2),false);assert.equal(smartAlchemy(items,p,v,{now,method:'patient',minVolume:501}).rows.some(r=>r.id===3),false);});
