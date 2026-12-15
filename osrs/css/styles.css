@@ -28,3 +28,5 @@
 .refresh-age.refresh-failed{color:#f87171}
 
 .smart-settings{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:6px 0}.smart-settings[hidden],#smart-share-label[hidden]{display:none!important}@media(max-width:650px){.smart-settings{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+#smart-method-label[hidden],#smart-flip-roi-label[hidden],#smart-flip-average-label[hidden]{display:none!important}
