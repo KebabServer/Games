@@ -1,4 +1,9 @@
 export const HELP = {
+ "smartAlchemy":["Smart High Alchemy","Ranks independent one-hour purchase plans by net profit after runes, capped by starting budget, listed GE limit, cast rate and a selected share of observed hourly volume. Instant and patient offers use different price and volume sides. No prediction of actual fills."],
+ "smartPlanProfit":["Plan profit","Estimated profit per item multiplied by the suggested quantity. Each row uses your full available budget independently; do not buy every row at once."],
+ "smartQty":["Suggested quantity","Minimum of affordable items including runes, cast rate, listed four-hour limit and selected share of relevant hourly volume (if enabled). Assumes your GE limit is unused. Historical volume does not guarantee fills."],
+ "smartCapital":["Required capital","Suggested quantity times item offer price plus rune costs. No recycling of alchemy proceeds assumed."],
+ "smartVolume":["Relevant hourly volume","Latest completed hourly trade count on the selected price side: high for instant buys and low for patient buys. A planning cap, not available supply."],
   "maxAlcBuy":["Maximum alchemy buyout (break-even)","The most GP you can pay for one item without making a loss from the selected alchemy spell: fixed alchemy value minus the current rune cost, rounded down to whole GP. Includes fire runes if no staff of fire is selected. Buying below this amount makes a profit; buying above it makes a loss. No GE sale tax applies to alchemy. A zero or negative amount means no positive purchase price can break even."],
  "priceCheck":["Price Check","All items in the GE item mapping are searchable, even if they make a loss, have no recent trades or lack a price. The membership filter still applies. Older observations remain visible, with separate price ages."],
  "buyAge":["Buy price age","Time elapsed since the last observed instant-buy trade. A dash means no valid timestamp is available."],
