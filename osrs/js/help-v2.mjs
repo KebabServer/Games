@@ -1,4 +1,9 @@
 export const HELP = {
+ "smartFlipping":["Smart Flipping","Ranks independent buy-and-resell plans by estimated net batch profit, after GE tax. Both trade prices must be fresh. Quantity is capped by budget, unused GE buy limit and a chosen fraction of the smaller hourly trade side when enabled. Optional conservative pricing narrows the spread using hourly averages. Actual fills and timing are unknown."],
+ "smartFlipQty":["Flip quantity","Maximum suggested quantity for one cycle under the budget, listed four-hour buy limit and selected share of the smaller hourly trade side, if enabled. Assumes the full buy limit is available."],
+ "smartFlipCapital":["Flip capital","Quantity multiplied by suggested buy price. Capital remains tied up until the items sell."],
+ "smartFlipVolume":["Two-side volume","Smaller of instant-buy and instant-sell counts in the latest completed hourly aggregate. This is a conservative planning ceiling, not a prediction of available orders."],
+ "smartFlipProfit":["Flip plan profit","Quantity times sell price minus buy price and estimated tax per item. Independent single-cycle plan; not a GP/hour estimate."],
  "smartAlchemy":["Smart High Alchemy","Ranks independent one-hour purchase plans by net profit after runes, capped by starting budget, listed GE limit, cast rate and a selected share of observed hourly volume. Instant and patient offers use different price and volume sides. No prediction of actual fills."],
  "smartPlanProfit":["Plan profit","Estimated profit per item multiplied by the suggested quantity. Each row uses your full available budget independently; do not buy every row at once."],
  "smartQty":["Suggested quantity","Minimum of affordable items including runes, cast rate, listed four-hour limit and selected share of relevant hourly volume (if enabled). Assumes your GE limit is unused. Historical volume does not guarantee fills."],
