@@ -24,3 +24,5 @@
 
 /* Scanner age precedes item names; preserve name alignment and compact age cells. */
 .table-wrap .scanner-age{width:1%;white-space:nowrap;text-align:right}.table-wrap .scanner-item{text-align:left;max-width:260px;overflow:hidden;text-overflow:ellipsis}@media(max-width:650px){.table-wrap .scanner-item{max-width:180px}}
+
+.refresh-age.refresh-failed{color:#f87171}
