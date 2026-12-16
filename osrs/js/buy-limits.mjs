@@ -35,3 +35,15 @@ export function applyLimitMarks(rows,tracker,smart=false){
  return marked;
 }
 export function activeFirst(rows){return [...rows.filter(r=>!r.limitExpiry),...rows.filter(r=>r.limitExpiry)];}
+
+// Sum each active marked item once, independently of the visible table and its filters.
+export function markedLimitSummary(mapping,tracker){
+ const seen=new Set();let total=0,known=0;
+ for(const item of mapping){
+  const key=String(item.id);
+  if(seen.has(key)||tracker.expiry(key)===null||!Number.isFinite(item.limit)||item.limit<=0)continue;
+  seen.add(key);total+=item.limit;known++;
+ }
+ const count=tracker.count();
+ return {count,total,unknown:Math.max(0,count-known)};
+}
