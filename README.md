@@ -60,3 +60,5 @@ The GE limit summary counts distinct active markers and sums their individual fo
 The crossed-out unit counter appears as a highlighted headline metric next to the bond price, with the number of marked item types underneath. It retains the existing active-cooldown sum and updates on marking, unmarking, expiry and metadata loading.
 
 Quests page: /Games/osrs/quests/ — searchable static quest-name catalogue with membership filters, sortable QP/difficulty/length columns, and requirement/reward summaries from pinned osrs-tools packages loaded via esm.sh, cached locally. November 2026 additions have partial seeded summaries; Wiki links provide current full details. If the CDN is unavailable the name index remains usable. No backend or database.
+
+Reward audit (2026-12-17): partial review of indexed Wiki excerpts plus November 3 XP updates from OSRSDB and OSRS Tools. Direct Wiki pages inaccessible in review environment. 18 update entries included; unchecked old package rewards are hidden by default and optional for reference, not merged into reviewed rewards. Every row links directly to the Wiki Rewards section. This is not a completed per-quest audit.
