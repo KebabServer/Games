@@ -30,3 +30,6 @@
 .smart-settings{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:6px 0}.smart-settings[hidden],#smart-share-label[hidden]{display:none!important}@media(max-width:650px){.smart-settings{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 #smart-method-label[hidden],#smart-flip-roi-label[hidden],#smart-flip-average-label[hidden]{display:none!important}
+
+/* Manual GE limit markers are separate from item copy/selection. */
+.limit-control{display:inline-flex;vertical-align:middle;margin-right:6px;align-items:center}.limit-check{width:13px;height:13px;padding:0;margin:0;accent-color:var(--gold);cursor:pointer}.limit-countdown{display:inline-block;font-size:10px;color:var(--gold);margin-right:5px;font-variant-numeric:tabular-nums}.table-wrap tr.limit-reached td{color:var(--muted);text-decoration:line-through}.table-wrap tr.limit-reached .item-copy{text-decoration:line-through;color:var(--muted)}.table-wrap tr.limit-reached .limit-countdown{text-decoration:none;display:inline-block;color:var(--gold)}.table-wrap tr.limit-reached td{background:#20242a}.limit-duration input{width:75px}.limit-instructions{margin:3px 0}.table-wrap .scanner-item:has(.limit-countdown){max-width:none}
