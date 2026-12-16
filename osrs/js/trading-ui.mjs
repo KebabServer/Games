@@ -28,7 +28,8 @@ function limitControl(tr,td,r){
  if(expiry!==null){tr.classList.add('limit-reached');const time=document.createElement('span');time.className='limit-countdown';time.dataset.limitExpiry=String(expiry);time.textContent=cooldownText(expiry);time.title='Estimated reset: '+new Date(expiry).toLocaleString();td.append(time);}
 }
 function updateLimitSummary(){const {count,total,unknown}=markedLimitSummary(mapping,limitTracker);
- $('limit-summary').textContent=fmt(count)+' marked · '+fmt(total)+' units at GE limits'+(unknown?' ('+fmt(unknown)+' limits unknown)':'')+(limitTracker.persistent?'':' · session only');}
+ $('limit-total').textContent=fmt(total);
+ $('limit-summary').textContent=fmt(count)+' marked'+(unknown?' · '+fmt(unknown)+' limits unknown':'')+(limitTracker.persistent?'':' · session only');}
 function updateLimitTimers(){if(limitTracker.prune()){render();return;}for(const el of $('trade-rows').querySelectorAll('[data-limit-expiry]'))el.textContent=cooldownText(Number(el.dataset.limitExpiry));}
 
 const fmt=n=>Number.isFinite(n)?n.toLocaleString('en-US'):'—';
