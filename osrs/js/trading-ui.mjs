@@ -1,4 +1,5 @@
-import {createLimitTracker,cooldownText,applyLimitMarks,activeFirst,LIMIT_KEY} from './buy-limits.mjs?v=1';
+import {createLimitTracker,cooldownText,applyLimitMarks,activeFirst,LIMIT_KEY,markedLimitSummary} from './buy-limits.mjs?v=2';
+import {createFavorites,filterFavorites,FAVORITES_KEY} from './favorites.mjs?v=1';
 import {smartFlipping} from './smart-flipping.mjs?v=1';
 import {smartAlchemy} from './smart-alchemy.mjs?v=1';
 import {createItemSelection} from './item-copy.mjs?v=1';
@@ -8,6 +9,15 @@ const $=id=>document.getElementById(id);
 const itemSelection=createItemSelection($('trade-rows'),$('copy-status'));
 let storage=null;try{storage=localStorage;}catch{}
 const limitTracker=createLimitTracker(storage);
+const favorites=createFavorites(storage);
+function favoriteControl(td,r){
+ const marked=favorites.has(r.id),b=document.createElement('button');
+ b.type='button';b.className='favorite-star';b.textContent=marked?'★':'☆';b.setAttribute('aria-pressed',String(marked));
+ b.title=(marked?'Remove from':'Add to')+' favorites';b.setAttribute('aria-label',(marked?'Remove ':'Favorite ')+r.name+(marked?' from favorites':''));
+ b.addEventListener('click',()=>{favorites.set(r.id,!favorites.has(r.id));render();});td.append(b);
+}
+function updateFavoriteSummary(){$('favorite-count').textContent=fmt(favorites.count())+' saved'+(favorites.persistent?'':' · session only');}
+
 function limitControl(tr,td,r){
  const expiry=limitTracker.expiry(r.id);
  const wrap=document.createElement('span');wrap.className='limit-control';
@@ -17,7 +27,8 @@ function limitControl(tr,td,r){
  wrap.append(mark);td.append(wrap);
  if(expiry!==null){tr.classList.add('limit-reached');const time=document.createElement('span');time.className='limit-countdown';time.dataset.limitExpiry=String(expiry);time.textContent=cooldownText(expiry);time.title='Estimated reset: '+new Date(expiry).toLocaleString();td.append(time);}
 }
-function updateLimitSummary(){const count=limitTracker.count();$('limit-summary').textContent=count+' marked'+(limitTracker.persistent?'':' · session only');}
+function updateLimitSummary(){const {count,total,unknown}=markedLimitSummary(mapping,limitTracker);
+ $('limit-summary').textContent=fmt(count)+' marked · '+fmt(total)+' units at GE limits'+(unknown?' ('+fmt(unknown)+' limits unknown)':'')+(limitTracker.persistent?'':' · session only');}
 function updateLimitTimers(){if(limitTracker.prune()){render();return;}for(const el of $('trade-rows').querySelectorAll('[data-limit-expiry]'))el.textContent=cooldownText(Number(el.dataset.limitExpiry));}
 
 const fmt=n=>Number.isFinite(n)?n.toLocaleString('en-US'):'—';
@@ -58,8 +69,8 @@ function render(){
  const flipOptions={...options,volumeEnabled,budget:numeric('smart-budget',1000000,1,1e12),volumeShare:numeric('smart-share',10,1,100),minRoi:Math.max(0,Math.min(100,Number($('smart-flip-roi').value)||0)),conservative:$('smart-flip-average').checked};
  const result=smartFlip?{...smartFlipping(mapping,latest,vol,flipOptions),runeCost:opportunities([],latest,{},options).runeCost}:smart?smartAlchemy(mapping,latest,vol,{...options,volumeEnabled,budget:numeric('smart-budget',1000000,1,1e12),method:$('smart-method').value,volumeShare:numeric('smart-share',10,1,100)}):opportunities(mapping,latest,vol,{...options,mode:priceMode?'alchemy':mode});
  const {rows:opportunityRows,runeCost,spellCost}=result;
- limitTracker.prune();updateLimitSummary();
- const filtered=applyLimitMarks(priceMode?priceCheck(mapping,latest,vol,options):opportunityRows,limitTracker,smart||smartFlip);
+ limitTracker.prune();updateLimitSummary();updateFavoriteSummary();
+ const filtered=applyLimitMarks(filterFavorites(priceMode?priceCheck(mapping,latest,vol,options):opportunityRows,favorites,$('favorites-only').checked),limitTracker,smart||smartFlip);
  $('nature-price').textContent=fmt(runeCost)+' GP';$('spell-cost').textContent='Spell cost: '+fmt(spellCost)+' GP';
  $('trade-status').textContent=(latestAt?'Price snapshot: '+new Date(latestAt).toLocaleTimeString() :'Waiting for market data')+(volumeEnabled?' · '+(volumeUsable?'Volume hour: '+new Date(hour.data.timestamp*1000).toLocaleString():'Hourly volume unavailable or stale'):' · Hourly volume disabled');
  $('smart-settings').hidden=!(smart||smartFlip);$('smart-method-label').hidden=!smart;$('smart-flip-roi-label').hidden=!smartFlip;$('smart-flip-average-label').hidden=!smartFlip||!volumeEnabled;$('smart-flip-tab').setAttribute('aria-pressed',String(smartFlip));$('smart-share-label').hidden=!volumeEnabled;$('smart-tab').setAttribute('aria-pressed',String(smart));
@@ -80,16 +91,16 @@ function render(){
  for(const th of $('trade-head').querySelectorAll('th[data-sort-label]')){const active=th.dataset.sortLabel===selected.label;const btn=th.querySelector('.sort-header');if(active)th.setAttribute('aria-sort',selected.direction==='asc'?'ascending':'descending');else th.removeAttribute('aria-sort');btn.querySelector('.sort-indicator').textContent=active?(selected.direction==='asc'?' ↑':' ↓'):' ↕';btn.setAttribute('aria-label',th.dataset.sortLabel+', sort '+(active?(selected.direction==='asc'?'descending':'ascending'):(th.dataset.sortLabel==='Item'||th.dataset.sortLabel.toLowerCase().endsWith('age')?'ascending':'descending')));}
  const pages=Math.max(1,Math.ceil(rows.length/50));page=Math.max(0,Math.min(page,pages-1));$('trade-count').textContent=fmt(rows.length)+(priceMode?' matching items':' matching opportunities');$('trade-page').textContent=(page+1)+' / '+pages;$('trade-prev').disabled=page===0;$('trade-next').disabled=page>=pages-1;
  const fragment=document.createDocumentFragment();
- for(const r of rows.slice(page*50,page*50+50)){const tr=document.createElement('tr');if(!priceMode)cell(tr,ageText(r.observed,now)).className='scanner-age';const td=document.createElement('td');td.className='scanner-item';limitControl(tr,td,r);td.append(itemSelection.button(tr,r.id,r.name));tr.append(td);
+ for(const r of rows.slice(page*50,page*50+50)){const tr=document.createElement('tr');if(!priceMode)cell(tr,ageText(r.observed,now)).className='scanner-age';const td=document.createElement('td');td.className='scanner-item';limitControl(tr,td,r);favoriteControl(td,r);td.append(itemSelection.button(tr,r.id,r.name));tr.append(td);
  if(smartFlip){metric(tr,r.planProfit);cell(tr,fmt(r.targetBuy));cell(tr,fmt(r.targetSell));cell(tr,fmt(r.quantity));cell(tr,fmt(r.capital));metric(tr,r.profit);cell(tr,fmt(r.tax));cell(tr,r.roi.toFixed(2)+'%');cell(tr,fmt(r.limit));cell(tr,fmt(r.instantBuy));cell(tr,fmt(r.instantSell));if(volumeEnabled)cell(tr,fmt(r.liquidity));fragment.append(tr);continue;}
  if(smart){metric(tr,r.planProfit);cell(tr,fmt(r.target));cell(tr,fmt(r.quantity));cell(tr,fmt(r.capital));metric(tr,r.profit);cell(tr,fmt(r.maxAlcBuy));cell(tr,fmt(r.instantBuy));cell(tr,fmt(r.instantSell));cell(tr,r.roi.toFixed(2)+'%');cell(tr,fmt(r.limit));if(volumeEnabled)cell(tr,fmt(r.sideVolume));fragment.append(tr);continue;}
  if(priceMode){cell(tr,fmt(r.instantBuy));cell(tr,fmt(r.instantSell));cell(tr,fmt(r.highalch));if($('show-low-alchemy').checked)cell(tr,fmt(r.lowalch));cell(tr,fmt(r.limit));if(volumeEnabled)cell(tr,fmt(r.volume));cell(tr,ageText(r.buyTime,now));cell(tr,ageText(r.sellTime,now));fragment.append(tr);continue;}
  if(!alch)metric(tr,r.profit);metric(tr,r.alcInsta);metric(tr,r.alcSlow);if(alch)cell(tr,fmt(r.maxAlcBuy));cell(tr,fmt(r.instantBuy));cell(tr,fmt(r.instantSell));if(alch){cell(tr,fmt(r.cost));cell(tr,fmt(r.output));}if(!alch)cell(tr,fmt(r.tax));cell(tr,r.roi.toFixed(2)+'%');cell(tr,fmt(r.limit));cell(tr,fmt(r.batch));if(alch)cell(tr,fmt(r.hourly));if(volumeEnabled)cell(tr,fmt(r.volume));fragment.append(tr);}
- if(!rows.length){const tr=document.createElement('tr');const td=cell(tr,(smart||smartFlip)?(volumeEnabled&&!volumeUsable?'Hourly volume unavailable. Wait for fresh volume or disable it in options.':result.reason||'No qualifying purchase plans.'):priceMode?'No matching items. Check your search, membership filter or data connection.':'No matching opportunities. Check data availability or adjust filters.');td.colSpan=headings.length;fragment.append(tr);}
+ if(!rows.length){const tr=document.createElement('tr');const td=cell(tr,$('favorites-only').checked?'No favorites match this view. Try Price Check or adjust filters.':(smart||smartFlip)?(volumeEnabled&&!volumeUsable?'Hourly volume unavailable. Wait for fresh volume or disable it in options.':result.reason||'No qualifying purchase plans.'):priceMode?'No matching items. Check your search, membership filter or data connection.':'No matching opportunities. Check data availability or adjust filters.');td.colSpan=headings.length;fragment.append(tr);}
  $('trade-rows').replaceChildren(fragment);
 }
 export function updateTrading(m,p,h){mapping=m.data;latest=p.data.data;latestAt=p.at;hour=h;render();}
-for(const id of ['trade-search','trade-membership','trade-min-profit','trade-volume','trade-age','fire-staff','casts','smart-budget','smart-method','smart-share','smart-flip-roi','smart-flip-average'])$(id).addEventListener('input',()=>{page=0;render();});
+for(const id of ['trade-search','trade-membership','trade-min-profit','trade-volume','trade-age','fire-staff','casts','smart-budget','smart-method','smart-share','smart-flip-roi','smart-flip-average','favorites-only'])$(id).addEventListener('input',()=>{page=0;render();});
 $('low-alchemy-tab').addEventListener('click',()=>{if($('show-low-alchemy').checked)switchMode('lowalchemy');});
 $('smart-flip-tab').addEventListener('click',()=>switchMode('smartflip'));
 $('smart-tab').addEventListener('click',()=>switchMode('smart'));
@@ -97,5 +108,5 @@ $('price-tab').addEventListener('click',()=>switchMode('price'));
 $('alchemy-tab').addEventListener('click',()=>switchMode('alchemy'));$('flip-tab').addEventListener('click',()=>switchMode('flip'));$('trade-prev').addEventListener('click',()=>{page--;render();});$('trade-next').addEventListener('click',()=>{page++;render();});render();
 
 setInterval(updateLimitTimers,1000);
-window.addEventListener('storage',e=>{if(e.key===LIMIT_KEY||e.key===null){limitTracker.sync();render();}});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){limitTracker.sync();render();}});
+window.addEventListener('storage',e=>{if(e.key===LIMIT_KEY||e.key===FAVORITES_KEY||e.key===null){limitTracker.sync();favorites.sync();render();}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){limitTracker.sync();favorites.sync();render();}});
