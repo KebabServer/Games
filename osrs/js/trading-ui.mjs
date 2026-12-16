@@ -1,3 +1,4 @@
+import {createLimitTracker,cooldownText,applyLimitMarks,activeFirst,LIMIT_KEY} from './buy-limits.mjs?v=1';
 import {smartFlipping} from './smart-flipping.mjs?v=1';
 import {smartAlchemy} from './smart-alchemy.mjs?v=1';
 import {createItemSelection} from './item-copy.mjs?v=1';
@@ -5,6 +6,20 @@ import {addHelp} from './help-v2.mjs?v=21';
 import {opportunities,sortRows,priceCheck} from './trading.mjs?v=15';
 const $=id=>document.getElementById(id);
 const itemSelection=createItemSelection($('trade-rows'),$('copy-status'));
+let storage=null;try{storage=localStorage;}catch{}
+const limitTracker=createLimitTracker(storage);
+function limitControl(tr,td,r){
+ const expiry=limitTracker.expiry(r.id);
+ const wrap=document.createElement('span');wrap.className='limit-control';
+ const mark=document.createElement('input');mark.type='checkbox';mark.className='limit-check';mark.checked=expiry!==null;
+ mark.title='Mark GE buy limit reached';mark.setAttribute('aria-label','GE buy limit reached: '+r.name);
+ mark.addEventListener('change',()=>{limitTracker.set(r.id,mark.checked,numeric('limit-minutes',240,1,240));render();});
+ wrap.append(mark);td.append(wrap);
+ if(expiry!==null){tr.classList.add('limit-reached');const time=document.createElement('span');time.className='limit-countdown';time.dataset.limitExpiry=String(expiry);time.textContent=cooldownText(expiry);time.title='Estimated reset: '+new Date(expiry).toLocaleString();td.append(time);}
+}
+function updateLimitSummary(){const count=limitTracker.count();$('limit-summary').textContent=count+' marked'+(limitTracker.persistent?'':' · session only');}
+function updateLimitTimers(){if(limitTracker.prune()){render();return;}for(const el of $('trade-rows').querySelectorAll('[data-limit-expiry]'))el.textContent=cooldownText(Number(el.dataset.limitExpiry));}
+
 const fmt=n=>Number.isFinite(n)?n.toLocaleString('en-US'):'—';
 const numeric=(id,fallback,min,max)=>{const s=$(id).value;const n=s===''?fallback:Number(s);return Number.isFinite(n)?Math.min(max,Math.max(min,Math.floor(n))):fallback;};
 const headingHelp={"Flip qty":"smartFlipQty","Flip capital":"smartFlipCapital","Two-side volume":"smartFlipVolume","Flip plan profit":"smartFlipProfit","Offer":"targetBuy","Plan profit":"smartPlanProfit","Qty":"smartQty","Capital":"smartCapital","Side volume":"smartVolume","Max alc b/o":"maxAlcBuy","High alch value":"alchValue","Buy price age":"buyAge","Sell price age":"sellAge","Low alc profit (insta)":"lowInsta","Low alc profit (Slow buy)":"lowSlow","Low alch value":"lowValue","Low cost incl. runes":"lowCost","Low cast-rate GP/h":"lowHourly","Instant-buy":"buy","Instant-sell":"sell","Cost incl. runes":"cost","Target buy":"targetBuy","Target sell":"targetSell","Alch value":"alchValue","GE tax":"tax","Alc profit (insta)":"alcInsta","Alc profit (Slow buy)":"alcSlow","Flip profit (net)":"profit","ROI":"roi","4h limit":"limit","Profit / limit":"batch","Cast-rate GP/h":"hourly","1h volume":"volume","Age":"age"};
@@ -43,7 +58,8 @@ function render(){
  const flipOptions={...options,volumeEnabled,budget:numeric('smart-budget',1000000,1,1e12),volumeShare:numeric('smart-share',10,1,100),minRoi:Math.max(0,Math.min(100,Number($('smart-flip-roi').value)||0)),conservative:$('smart-flip-average').checked};
  const result=smartFlip?{...smartFlipping(mapping,latest,vol,flipOptions),runeCost:opportunities([],latest,{},options).runeCost}:smart?smartAlchemy(mapping,latest,vol,{...options,volumeEnabled,budget:numeric('smart-budget',1000000,1,1e12),method:$('smart-method').value,volumeShare:numeric('smart-share',10,1,100)}):opportunities(mapping,latest,vol,{...options,mode:priceMode?'alchemy':mode});
  const {rows:opportunityRows,runeCost,spellCost}=result;
- const filtered=priceMode?priceCheck(mapping,latest,vol,options):opportunityRows;
+ limitTracker.prune();updateLimitSummary();
+ const filtered=applyLimitMarks(priceMode?priceCheck(mapping,latest,vol,options):opportunityRows,limitTracker,smart||smartFlip);
  $('nature-price').textContent=fmt(runeCost)+' GP';$('spell-cost').textContent='Spell cost: '+fmt(spellCost)+' GP';
  $('trade-status').textContent=(latestAt?'Price snapshot: '+new Date(latestAt).toLocaleTimeString() :'Waiting for market data')+(volumeEnabled?' · '+(volumeUsable?'Volume hour: '+new Date(hour.data.timestamp*1000).toLocaleString():'Hourly volume unavailable or stale'):' · Hourly volume disabled');
  $('smart-settings').hidden=!(smart||smartFlip);$('smart-method-label').hidden=!smart;$('smart-flip-roi-label').hidden=!smartFlip;$('smart-flip-average-label').hidden=!smartFlip||!volumeEnabled;$('smart-flip-tab').setAttribute('aria-pressed',String(smartFlip));$('smart-share-label').hidden=!volumeEnabled;$('smart-tab').setAttribute('aria-pressed',String(smart));
@@ -54,7 +70,8 @@ function render(){
  const headings=smartFlip?['Age','Item','Flip plan profit','Target buy','Target sell','Flip qty','Flip capital','Profit / item','GE tax','ROI','4h limit','Instant-buy','Instant-sell',...(volumeEnabled?['Two-side volume']:[])]:smart?['Age','Item','Plan profit','Offer','Qty','Capital','Profit / item','Max alc b/o','Instant-buy','Instant-sell','ROI','4h limit',...(volumeEnabled?['Side volume']:[])]:priceMode?['Item','Instant-buy','Instant-sell','High alch value',...($('show-low-alchemy').checked?['Low alch value']:[]),'4h limit',...(volumeEnabled?['1h volume']:[]),'Buy price age','Sell price age']:['Age','Item',...(!alch?['Flip profit (net)']:[]),...(lowMode?['Low alc profit (insta)','Low alc profit (Slow buy)']:['Alc profit (insta)','Alc profit (Slow buy)']),...(alch?['Max alc b/o']:[]),'Instant-buy','Instant-sell',...(lowMode?['Low cost incl. runes','Low alch value']:alch?['Cost incl. runes','Alch value']:[]),...(!alch?['GE tax']:[]),'ROI','4h limit','Profit / limit',...(lowMode?['Low cast-rate GP/h']:alch?['Cast-rate GP/h']:[]),...(volumeEnabled?['1h volume']:[])];
  if(!headings.includes(sorting[mode].label))sorting[mode]={label:smartFlip?'Flip plan profit':smart?'Plan profit':priceMode?'Item':lowMode?'Low alc profit (insta)':alch?'Alc profit (insta)':'Flip profit (net)',direction:priceMode?'asc':'desc'};
  const selected=sorting[mode];
- const rows=sortRows(filtered,priceMode&&selected.label==='Low alch value'?'lowalch':sortKeys[selected.label],selected.direction);
+ const ranked=sortRows(filtered,priceMode&&selected.label==='Low alch value'?'lowalch':sortKeys[selected.label],selected.direction);
+ const rows=smart||smartFlip?activeFirst(ranked):ranked;
  $('ranking-label').textContent=selected.label+(selected.direction==='asc'?' ↑':' ↓');
  const headingSignature=mode+'|'+headings.join('|');if(headingMode!==headingSignature){const hr=document.createElement('tr');for(const h of headings){const th=document.createElement('th');th.scope='col';th.dataset.sortLabel=h;if(h==='Item')th.classList.add('scanner-item');if(h==='Age')th.classList.add('scanner-age');const b=document.createElement('button');b.type='button';b.className='sort-header';b.textContent=h;const indicator=document.createElement('span');indicator.className='sort-indicator';indicator.setAttribute('aria-hidden','true');b.append(indicator);th.append(b);hr.append(th);
  b.addEventListener('click',()=>{const current=sorting[mode];sorting[mode]={label:h,direction:current.label===h?(current.direction==='asc'?'desc':'asc'):(h==='Item'||h.toLowerCase().endsWith('age')?'asc':'desc')};page=0;render();});
@@ -63,7 +80,7 @@ function render(){
  for(const th of $('trade-head').querySelectorAll('th[data-sort-label]')){const active=th.dataset.sortLabel===selected.label;const btn=th.querySelector('.sort-header');if(active)th.setAttribute('aria-sort',selected.direction==='asc'?'ascending':'descending');else th.removeAttribute('aria-sort');btn.querySelector('.sort-indicator').textContent=active?(selected.direction==='asc'?' ↑':' ↓'):' ↕';btn.setAttribute('aria-label',th.dataset.sortLabel+', sort '+(active?(selected.direction==='asc'?'descending':'ascending'):(th.dataset.sortLabel==='Item'||th.dataset.sortLabel.toLowerCase().endsWith('age')?'ascending':'descending')));}
  const pages=Math.max(1,Math.ceil(rows.length/50));page=Math.max(0,Math.min(page,pages-1));$('trade-count').textContent=fmt(rows.length)+(priceMode?' matching items':' matching opportunities');$('trade-page').textContent=(page+1)+' / '+pages;$('trade-prev').disabled=page===0;$('trade-next').disabled=page>=pages-1;
  const fragment=document.createDocumentFragment();
- for(const r of rows.slice(page*50,page*50+50)){const tr=document.createElement('tr');if(!priceMode)cell(tr,ageText(r.observed,now)).className='scanner-age';const td=document.createElement('td');td.className='scanner-item';td.append(itemSelection.button(tr,r.id,r.name));tr.append(td);
+ for(const r of rows.slice(page*50,page*50+50)){const tr=document.createElement('tr');if(!priceMode)cell(tr,ageText(r.observed,now)).className='scanner-age';const td=document.createElement('td');td.className='scanner-item';limitControl(tr,td,r);td.append(itemSelection.button(tr,r.id,r.name));tr.append(td);
  if(smartFlip){metric(tr,r.planProfit);cell(tr,fmt(r.targetBuy));cell(tr,fmt(r.targetSell));cell(tr,fmt(r.quantity));cell(tr,fmt(r.capital));metric(tr,r.profit);cell(tr,fmt(r.tax));cell(tr,r.roi.toFixed(2)+'%');cell(tr,fmt(r.limit));cell(tr,fmt(r.instantBuy));cell(tr,fmt(r.instantSell));if(volumeEnabled)cell(tr,fmt(r.liquidity));fragment.append(tr);continue;}
  if(smart){metric(tr,r.planProfit);cell(tr,fmt(r.target));cell(tr,fmt(r.quantity));cell(tr,fmt(r.capital));metric(tr,r.profit);cell(tr,fmt(r.maxAlcBuy));cell(tr,fmt(r.instantBuy));cell(tr,fmt(r.instantSell));cell(tr,r.roi.toFixed(2)+'%');cell(tr,fmt(r.limit));if(volumeEnabled)cell(tr,fmt(r.sideVolume));fragment.append(tr);continue;}
  if(priceMode){cell(tr,fmt(r.instantBuy));cell(tr,fmt(r.instantSell));cell(tr,fmt(r.highalch));if($('show-low-alchemy').checked)cell(tr,fmt(r.lowalch));cell(tr,fmt(r.limit));if(volumeEnabled)cell(tr,fmt(r.volume));cell(tr,ageText(r.buyTime,now));cell(tr,ageText(r.sellTime,now));fragment.append(tr);continue;}
@@ -78,3 +95,7 @@ $('smart-flip-tab').addEventListener('click',()=>switchMode('smartflip'));
 $('smart-tab').addEventListener('click',()=>switchMode('smart'));
 $('price-tab').addEventListener('click',()=>switchMode('price'));
 $('alchemy-tab').addEventListener('click',()=>switchMode('alchemy'));$('flip-tab').addEventListener('click',()=>switchMode('flip'));$('trade-prev').addEventListener('click',()=>{page--;render();});$('trade-next').addEventListener('click',()=>{page++;render();});render();
+
+setInterval(updateLimitTimers,1000);
+window.addEventListener('storage',e=>{if(e.key===LIMIT_KEY||e.key===null){limitTracker.sync();render();}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){limitTracker.sync();render();}});
