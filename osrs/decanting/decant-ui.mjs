@@ -1,4 +1,4 @@
-import {calculateDecants} from './decant.mjs?v=1';
+import {calculateDecants} from './decant.mjs?v=2';
 import {sortRows} from '../js/trading.mjs';
 import {loadMapping,loadLatest,readCache,cachedLatest,loadHourly,cachedHourly} from '../js/api.mjs';
 import {validMapping} from '../js/market.mjs';
