@@ -39,11 +39,15 @@ function volume(hourly,item,side){const n=hourly[item.id]?.[side+'PriceVolume'];
 export function calculateDecants(mapping,latest,hourly={},options={}){
  const {membership='free',query='',target='all',buy='high',sell='low',budget=1100000,maxAge=60,now=Math.floor(Date.now()/1000),isMarked=()=>false}=options;
  const rows=[],q=query.trim().toLowerCase();
+ // A specific stack route (e.g. 3to4) restricts both input and output doses.
+ const stack=/^([1-3])to([2-4])$/.exec(String(target));
+ const outputDose=stack?Number(stack[2]):Number(target);
  for(const f of potionFamilies(mapping)){
   if(!f.name.toLowerCase().includes(q)&&![...f.doses.values()].some(i=>i.name.toLowerCase().includes(q)))continue;
   for(const [to,output] of f.doses){
-   if(target!=='all'&&Number(target)!==to)continue;
+   if(target!=='all'&&outputDose!==to)continue;
    for(const {parts,outputCount} of recipes(f.doses,to)){
+    if(stack&&(parts.length!==1||parts[0].dose!==Number(stack[1])))continue;
     const inputs=parts.map(p=>({...p,item:f.doses.get(p.dose)}));
     const members=output.members||inputs.some(p=>p.item.members);
     if((membership==='free'&&members)||(membership==='members'&&!members))continue;
