@@ -52,3 +52,25 @@ test('unknown limits are not treated as an unlimited budget',()=>{
  const r=single(calculateDecants(items,latest,{}, {now}),3,4);
  assert.equal(r.limitQty,null);assert.equal(r.quantity,null);assert.equal(r.profit,121);
 });
+
+test('specific 3-to-4 stack filter isolates four identical inputs and three outputs',()=>{
+ const rows=run({target:'3to4'});
+ assert.equal(rows.length,1);
+ assert.equal(rows[0].inputs[0].dose,3);
+ assert.equal(rows[0].inputs[0].count,4);
+ assert.equal(rows[0].outputCount,3);
+ assert.equal(rows[0].to,4);
+ assert.equal(rows[0].profit,121);
+ const loss={...latest,4:{...latest[4],low:200}};
+ const stale={...latest,3:{...latest[3],highTime:now-3601}};
+ assert.ok(run({target:'3to4'},loss)[0].profit<0);
+ assert.equal(run({target:'3to4'},stale)[0].profit,null);
+});
+test('each exact stack filter selects only the requested conversion and general target still includes mixed recipes',()=>{
+ for(const [target,from,to,inputCount,outputCount] of [['1to2',1,2,2,1],['1to3',1,3,3,1],['1to4',1,4,4,1],['2to3',2,3,3,2],['2to4',2,4,2,1]]){
+  const rows=run({target});assert.equal(rows.length,1);const r=rows[0];
+  assert.equal(r.inputs.length,1);assert.equal(r.inputs[0].dose,from);assert.equal(r.to,to);assert.equal(r.inputs[0].count,inputCount);assert.equal(r.outputCount,outputCount);
+ }
+ assert.equal(run({target:'4'}).length,5);
+ assert.ok(run({target:'4'}).some(r=>r.inputs.length>1));
+});
