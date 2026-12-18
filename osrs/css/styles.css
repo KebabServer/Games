@@ -38,3 +38,6 @@
 
 /* Keep the active GE-limit counter visible with the headline market statistics. */
 .metrics.compact-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}.compact-metrics .marked-metric{border-color:var(--gold)}.marked-metric #limit-total{color:var(--gold);font-size:21px}.marked-metric #limit-summary{display:block;font-size:10px;font-weight:400;color:var(--muted);white-space:normal}@media(max-width:900px){.metrics.compact-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.compact-metrics .panel:last-child{grid-column:auto}.compact-metrics .panel{display:flex;flex-wrap:wrap}.marked-metric #limit-total{font-size:18px}}
+
+/* Allow utility navigation to wrap on narrow screens. */
+nav{flex-wrap:wrap}nav a[aria-current=page]{font-weight:700;color:var(--text);text-decoration:none}
