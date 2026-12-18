@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>Potion Decanting | KebabServer</title><link rel="stylesheet" href="../css/styles.css?v=24"><link rel="stylesheet" href="decant.css?v=1"><script type="module" src="decant-ui.mjs?v=1"></script></head>
+<body><main class="shell"><nav><a href="../../">KebabServer / Games</a><a href="../">GE Scanner</a><a href="../enchanting/">Amulet Enchanting</a><a href="./" aria-current="page">Potion Decanting</a><a href="../quests/">Quests</a></nav>
+<header><h1>Potion <span class="gold">Decanting</span></h1><p class="muted">Combine cheaper partial potions into higher-dose potions and sell them for a profit.</p></header>
+<section class="panel market trading">
+<div class="toolbar"><div><h2>Decanting opportunities</h2><p id="status" role="status">Loading market data…</p></div><div class="refresh-controls"><button id="refresh" type="button" title="15-second minimum cooldown">Refresh</button><span id="refresh-age" class="muted refresh-age">Not refreshed yet</span><label class="refresh-interval">Auto-refresh<select id="refresh-interval" aria-label="Automatic price refresh interval"><option value="15">15 sec</option><option value="30" selected>30 sec</option><option value="60">1 min</option><option value="120">2 min</option><option value="300">5 min</option><option value="0">Manual only</option></select></label></div></div>
+<div class="filters decant-filters">
+<label>Search<input id="search" type="search" placeholder="Strength, prayer, restore…"></label>
+<label>Membership<select id="membership"><option value="free">F2P only</option><option value="all">All items</option><option value="members">Members only</option></select></label>
+<label>Target dose<select id="target"><option value="all">Any higher dose</option><option value="4">4 doses</option><option value="3">3 doses</option><option value="2">2 doses</option></select></label>
+<label>Budget (GP)<input id="budget" type="number" min="1" max="1000000000000" step="1" value="1100000"></label>
+<label>Buy lower doses<select id="buy"><option value="high">Instant-buy</option><option value="low">Slow buy</option></select></label>
+<label>Sell higher doses<select id="sell"><option value="low">Instant-sell</option><option value="high">Slow sell</option></select></label>
+<label>Max. price age (min)<input id="max-age" type="number" min="1" max="1440" step="1" value="60"></label>
+<label class="inline-label"><input id="positive" type="checkbox" checked> Profitable only</label>
+</div>
+<p class="note"><strong>F2P:</strong> combine unnoted potions manually. <strong>Members:</strong> Bob Barter at the Grand Exchange offers bulk decanting, including noted potions. No Herblore XP from decanting. <a href="https://oldschool.runescape.wiki/w/Bob_Barter">Decanting service</a>.</p>
+<div class="results-bar"><p id="count" class="muted" role="status"></p><span id="ranking" class="muted">Net / output ↓</span></div>
+<p id="copy-status" class="copy-status muted" role="status">Click any potion name to copy it.</p>
+<div class="table-wrap decant-table" tabindex="0" aria-label="Decanting opportunities"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div>
+<div class="pagination"><button id="prev" type="button">Previous</button><span id="page"></span><button id="next" type="button">Next</button></div>
+<p class="note">Recipe cost and net profit use whole batches (for example 4 × three-dose potions → 3 × four-dose potions). Net / output subtracts the source cost and 2% GE sale tax, rounded down per sold item. Empty containers are not valued.</p>
+<p class="note">Plan quantity and profit are independent theoretical maxima within your budget and listed input buy limits; existing GE limit markers are respected. Hourly market quantity estimates how many output potions the observed trades on both required sides could support; it is not a fill prediction or a plan cap. Missing/stale prices are excluded from profit. A blank limit means a plan cannot be sized reliably.</p>
+</section>
+<footer>Prices: <a href="https://oldschool.runescape.wiki/w/RuneScape:Real-time_Prices">OSRS Wiki</a> · <a href="https://oldschool.runescape.wiki/w/Grand_Exchange#Convenience_fee_and_item_sink">GE tax</a> · <span id="refresh-description">Refreshes every 30 seconds while visible</span> · Browser only</footer></main></body></html>
