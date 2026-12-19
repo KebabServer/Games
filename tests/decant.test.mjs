@@ -74,3 +74,21 @@ test('each exact stack filter selects only the requested conversion and general 
  assert.equal(run({target:'4'}).length,5);
  assert.ok(run({target:'4'}).some(r=>r.inputs.length>1));
 });
+
+test('raw input and output volumes are separate from recipe-normalized market capacity',()=>{
+ const hourly={1:{highPriceVolume:100,lowPriceVolume:50},3:{highPriceVolume:1000,lowPriceVolume:48},4:{highPriceVolume:300,lowPriceVolume:400}};
+ const r=single(run({buy:'high',sell:'low'},latest,hourly),3,4);
+ assert.equal(r.inputs[0].volume,1000);assert.equal(r.inputs[0].totalVolume,1048);
+ assert.equal(r.inputVolume,1000);assert.equal(r.sellVolume,400);assert.equal(r.sellTotalVolume,700);
+ assert.equal(r.marketQty,399);
+ const mix=run({},latest,hourly).find(r=>r.to===4&&r.inputs.length===2&&r.inputs.some(p=>p.dose===3));
+ assert.deepEqual(mix.inputs.map(p=>[p.dose,p.volume,p.totalVolume]),[[1,100,150],[3,1000,1048]]);
+ assert.equal(mix.inputVolume,100);
+ const slow=single(run({buy:'low',sell:'high'},latest,hourly),3,4);
+ assert.equal(slow.inputVolume,48);assert.equal(slow.sellVolume,300);assert.equal(slow.inputs[0].totalVolume,1048);
+});
+test('missing volume is not zero and one known side remains visible without a total',()=>{
+ const r=single(run({},latest,{3:{highPriceVolume:0},4:{lowPriceVolume:12}}),3,4);
+ assert.equal(r.inputVolume,0);assert.equal(r.inputs[0].totalVolume,null);assert.equal(r.sellVolume,12);assert.equal(r.sellTotalVolume,null);assert.equal(r.marketQty,0);
+ const unknown=single(run({},latest,{}),3,4);assert.equal(unknown.inputVolume,null);assert.equal(unknown.sellVolume,null);assert.equal(unknown.marketQty,null);
+});
