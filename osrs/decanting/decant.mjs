@@ -36,6 +36,7 @@ function quote(latest,item,side,now,maxAge){
  return isPositive(price)&&Number.isFinite(time)&&time>0&&time<=now&&now-time<=maxAge*60?{price,time}:null;
 }
 function volume(hourly,item,side){const n=hourly[item.id]?.[side+'PriceVolume'];return Number.isFinite(n)&&n>=0?n:null;}
+function totalVolume(hourly,item){const high=volume(hourly,item,'high'),low=volume(hourly,item,'low');return high===null||low===null?null:high+low;}
 export function calculateDecants(mapping,latest,hourly={},options={}){
  const {membership='free',query='',target='all',buy='high',sell='low',budget=1100000,maxAge=60,now=Math.floor(Date.now()/1000),isMarked=()=>false}=options;
  const rows=[],q=query.trim().toLowerCase();
@@ -51,7 +52,7 @@ export function calculateDecants(mapping,latest,hourly={},options={}){
     const inputs=parts.map(p=>({...p,item:f.doses.get(p.dose)}));
     const members=output.members||inputs.some(p=>p.item.members);
     if((membership==='free'&&members)||(membership==='members'&&!members))continue;
-    const source=inputs.map(p=>({...p,quote:quote(latest,p.item,buy,now,maxAge)}));
+    const source=inputs.map(p=>({...p,quote:quote(latest,p.item,buy,now,maxAge),volume:volume(hourly,p.item,buy),totalVolume:totalVolume(hourly,p.item)}));
     const sellQuote=quote(latest,output,sell,now,maxAge);
     const buyCost=source.every(p=>p.quote!==null)?source.reduce((sum,p)=>sum+p.count*p.quote.price,0):null;
     const sellPrice=sellQuote?.price??null;
@@ -64,10 +65,12 @@ export function calculateDecants(mapping,latest,hourly={},options={}){
     const limitBatches=limits.every(n=>n!==null)?Math.min(...limits):null;
     const marked=source.some(p=>isMarked(p.item.id));
     const batches=marked?0:buyCost===null||limitBatches===null||batchNet===null?null:batchNet<=0?0:Math.min(limitBatches,Math.floor(budget/buyCost));
-    const marketVolumes=source.map(p=>{const v=volume(hourly,p.item,buy);return v===null?null:Math.floor(v/p.count);});
+    // Keep raw per-potion volumes distinct from dose-converted market capacity.
+    const inputVolume=source.every(p=>p.volume!==null)?Math.min(...source.map(p=>p.volume)):null;
+    const marketVolumes=source.map(p=>p.volume===null?null:Math.floor(p.volume/p.count));
     const saleVolume=volume(hourly,output,sell);
     const marketQty=marketVolumes.every(v=>v!==null)&&saleVolume!==null?Math.min(...marketVolumes,Math.floor(saleVolume/outputCount))*outputCount:null;
-    rows.push({id:output.id+':'+parts.map(p=>p.dose+'x'+p.count).join('+'),name:f.name,members,to,inputs:source,output,outputCount,buyCost,sellPrice,tax,batchNet,profit,roi,age,marked,limitQty:limitBatches===null?null:limitBatches*outputCount,quantity:batches===null?null:batches*outputCount,capital:batches===null||buyCost===null?null:batches*buyCost,planProfit:batches===null||batchNet===null?null:batches*batchNet,marketQty});
+    rows.push({id:output.id+':'+parts.map(p=>p.dose+'x'+p.count).join('+'),name:f.name,members,to,inputs:source,output,outputCount,buyCost,sellPrice,tax,batchNet,profit,roi,age,marked,limitQty:limitBatches===null?null:limitBatches*outputCount,quantity:batches===null?null:batches*outputCount,capital:batches===null||buyCost===null?null:batches*buyCost,planProfit:batches===null||batchNet===null?null:batches*batchNet,inputVolume,sellVolume:saleVolume,sellTotalVolume:totalVolume(hourly,output),marketQty});
    }
   }
  }
