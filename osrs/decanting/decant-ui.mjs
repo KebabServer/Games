@@ -1,4 +1,4 @@
-import {calculateDecants} from './decant.mjs?v=2';
+import {calculateDecants} from './decant.mjs?v=3';
 import {sortRows} from '../js/trading.mjs';
 import {loadMapping,loadLatest,readCache,cachedLatest,loadHourly,cachedHourly} from '../js/api.mjs';
 import {validMapping} from '../js/market.mjs';
@@ -9,19 +9,24 @@ import {createLimitTracker,LIMIT_KEY} from '../js/buy-limits.mjs?v=2';
 const $=id=>document.getElementById(id);
 const fmt=n=>Number.isFinite(n)?n.toLocaleString('en-US',{maximumFractionDigits:2}):'—';
 const numeric=(id,d,min,max)=>{const s=$(id).value,n=s===''?d:Number(s);return Number.isFinite(n)?Math.min(max,Math.max(min,Math.floor(n))):d;};
-const columns=[['Buy lower doses','name'],['Sell higher doses','to'],['Recipe cost','buyCost'],['Sell / potion','sellPrice'],['Tax / potion','tax'],['Net / output','profit'],['ROI','roi'],['4h output limit','limitQty'],['1h market qty','marketQty'],['Plan output qty','quantity'],['Plan capital','capital'],['Plan profit','planProfit'],['Price age (min)','age']];
-const sortTips={to:'Output dose count',buyCost:'Total purchase cost for all inputs in the recipe',profit:'Net profit per output potion after tax and allocated input cost',limitQty:'Output count possible from full listed input buy limits',marketQty:'Output equivalent of the smaller observed trade-side capacity; not a fill prediction',quantity:'Budget- and limit-capped output quantity; excludes marked inputs',age:'Oldest required price observation'};
+const columns=[['Buy lower doses','name'],['Sell higher doses','to'],['Buy 1h volume','inputVolume'],['Sell 1h volume','sellVolume'],['Recipe cost','buyCost'],['Sell / potion','sellPrice'],['Tax / potion','tax'],['Net / output','profit'],['ROI','roi'],['4h output limit','limitQty'],['1h market qty','marketQty'],['Plan output qty','quantity'],['Plan capital','capital'],['Plan profit','planProfit'],['Price age (min)','age']];
+const sortTips={to:'Output dose count',inputVolume:'Observed one-hour volume for each required input dose, selected trade side / both sides total. Sorts by the smallest selected-side count among inputs.',sellVolume:'Observed one-hour output volume, selected trade side / both sides total.',buyCost:'Total purchase cost for all inputs in the recipe',profit:'Net profit per output potion after tax and allocated input cost',limitQty:'Output count possible from full listed input buy limits',marketQty:'Output equivalent of the smaller observed trade-side capacity; not a fill prediction',quantity:'Budget- and limit-capped output quantity; excludes marked inputs',age:'Oldest required price observation'};
 let mapping=[],latest={},hour=null,lastFetch=null,lastAttempt=0,busy=false,sort='profit',direction='desc',page=0,lastMinute=-1,hasData=false,failed=false;
 let storage=null;try{storage=localStorage;}catch{}
 const tracker=createLimitTracker(storage),selection=createItemSelection($('rows'),$('copy-status'));
-const volumeEnabled=()=>{try{return storage?.getItem('kebabserver-ge:disable-hourly-volume')!=='true';}catch{return true;}};
+const VOLUME_KEY='kebabserver-ge:disable-hourly-volume';
+function readVolumePreference(){try{return storage?.getItem(VOLUME_KEY)!=='true';}catch{return true;}}
+$('show-volume').checked=readVolumePreference();
+const volumeEnabled=()=>$('show-volume').checked;
 const intervalSeconds=bindRefreshPreference($('refresh-interval'),$('refresh-description'),poll);
 const pageSize=50;
 function cell(tr,value){const td=document.createElement('td');td.textContent=value;tr.append(td);return td;}
+function volumeText(selected,total){return fmt(selected)+' / '+fmt(total);}
 function metric(td,value){if(Number.isFinite(value))td.className=value>0?'profit':value<0?'negative-profit':'';}
 function render(){
  const now=Math.floor(Date.now()/1000);
  const freshHour=volumeEnabled()&&hour&&Number.isFinite(hour.data.timestamp)&&hour.data.timestamp<=now&&now-hour.data.timestamp<=10800;
+ $('volume-status').textContent=!volumeEnabled()?'Hourly trade volume disabled':freshHour?'Hourly volume snapshot: '+new Date(hour.data.timestamp*1000).toLocaleString():'Hourly volume unavailable or stale';
  const opts={membership:$('membership').value,query:$('search').value,target:$('target').value,buy:$('buy').value,sell:$('sell').value,budget:numeric('budget',1100000,1,1e12),maxAge:numeric('max-age',60,1,1440),now,isMarked:id=>tracker.expiry(id)!==null};
  const all=calculateDecants(mapping,latest,freshHour?hour.data.data:{},opts),positive=$('positive').checked;
  const filtered=positive?all.filter(r=>r.profit!==null&&r.profit>0):all;
@@ -39,7 +44,14 @@ function render(){
   for(const p of r.inputs){const part=document.createElement('span');part.className='recipe-part';part.append(p.count+' × ',selection.button(tr,r.id,p.item.name),' @ '+fmt(p.quote?.price));if(tracker.expiry(p.item.id)!==null){const mark=document.createElement('span');mark.className='limit-countdown';mark.textContent=' limit reached';mark.title='Resets '+new Date(tracker.expiry(p.item.id)).toLocaleString();part.append(mark);}inputCell.append(part);}
   outputCell.append(r.outputCount+' × ',selection.button(tr,r.id,r.output.name));
   const membership=document.createElement('span');membership.className='membership-chip';membership.textContent=r.members?'P2P':'F2P';outputCell.append(membership);
-  for(const [,key] of columns.slice(2)){const value=r[key],td=cell(tr,fmt(value)+(key==='roi'&&value!==null?'%':''));if(['profit','roi','planProfit'].includes(key))metric(td,value);if(key==='profit'&&value===null)td.title='Missing or stale required trade observation';if(key==='quantity'&&r.marked)td.title='At least one input item has an active GE buy-limit marker';if(key==='marketQty'&&!freshHour)td.title='Hourly volume disabled or unavailable';}
+  for(const [,key] of columns.slice(2)){
+   if(key==='inputVolume'){
+    const td=cell(tr,'');
+    for(const p of r.inputs){const part=document.createElement('span');part.className='recipe-part';part.textContent=(r.inputs.length>1?p.dose+'-dose: ':'')+volumeText(p.volume,p.totalVolume);part.title=p.item.name+': '+fmt(p.volume)+' selected-side trades; '+fmt(p.totalVolume)+' total units traded in the hour';td.append(part);}
+    continue;
+   }
+   if(key==='sellVolume'){const td=cell(tr,volumeText(r.sellVolume,r.sellTotalVolume));td.title=r.output.name+': selected-side / total hourly units';continue;}
+   const value=r[key],td=cell(tr,fmt(value)+(key==='roi'&&value!==null?'%':''));if(['profit','roi','planProfit'].includes(key))metric(td,value);if(key==='profit'&&value===null)td.title='Missing or stale required trade observation';if(key==='quantity'&&r.marked)td.title='At least one input item has an active GE buy-limit marker';if(key==='marketQty'&&!freshHour)td.title='Hourly volume disabled or unavailable';}
   fragment.append(tr);
  }
  if(!rows.length){const tr=document.createElement('tr');cell(tr,!hasData?'No price snapshot yet.':positive?'No profitable fresh conversions match these filters. Try slow offers, a different membership filter or uncheck Profitable only.':'No potion conversions match these filters.').colSpan=columns.length;fragment.append(tr);}
@@ -50,7 +62,12 @@ for(const [label,key] of columns){const th=document.createElement('th');th.scope
 $('head').append(hr);
 for(const id of ['search','membership','target','budget','buy','sell','max-age','positive'])$(id).addEventListener('input',()=>{page=0;render();});
 $('prev').addEventListener('click',()=>{page--;render();});$('next').addEventListener('click',()=>{page++;render();});
-window.addEventListener('storage',e=>{if(e.key===LIMIT_KEY||e.key===null){tracker.sync();render();}if(e.key==='kebabserver-ge:disable-hourly-volume'){hour=volumeEnabled()?cachedHourly():null;render();}});
+async function refreshVolume(){
+ hour=volumeEnabled()?cachedHourly():null;render();
+ if(volumeEnabled()){const latestHour=await loadHourly();if(volumeEnabled()){if(latestHour)hour=latestHour;render();}}
+}
+$('show-volume').addEventListener('change',()=>{try{storage?.setItem(VOLUME_KEY,String(!volumeEnabled()));}catch{}refreshVolume();});
+window.addEventListener('storage',e=>{if(e.key===LIMIT_KEY||e.key===null){tracker.sync();render();}if(e.key===VOLUME_KEY||e.key===null){$('show-volume').checked=readVolumePreference();refreshVolume();}});
 function apply(m,p,h){mapping=m.data;latest=p.data.data;hour=h;lastFetch=p.at;hasData=true;render();tick();}
 function tick(){
  const sec=lastFetch===null?null:Math.max(0,Math.floor((Date.now()-lastFetch)/1000));
