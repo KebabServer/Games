@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>Dragonhide Tanning | KebabServer</title><link rel="stylesheet" href="../css/styles.css?v=25"><style>
+.filters.tanning-filters{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.tanning-filters .inline-label{padding:5px 0}
+.tanning-table th:first-child,.tanning-table td:first-child,.tanning-table th:nth-child(2),.tanning-table td:nth-child(2){text-align:left;max-width:none;overflow:visible}
+.tanning-table th,.tanning-table td{white-space:nowrap}
+@media(max-width:720px){.filters.tanning-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.filters.tanning-filters label:first-child{grid-column:auto}}
+</style><script type="module" src="tanning-ui.mjs?v=1"></script></head>
+<body><main class="shell"><nav><a href="../../">KebabServer / Games</a><a href="../">GE Scanner</a><a href="../enchanting/">Amulet Enchanting</a><a href="../decanting/">Potion Decanting</a><a href="./" aria-current="page">Dragonhide Tanning</a><a href="../quests/">Quests</a></nav>
+<header><h1>Dragonhide <span class="gold">Tanning</span></h1><p class="muted">Buy raw dragonhides, tan them at an NPC, and sell the finished leather (members only).</p></header>
+<section class="panel market trading">
+<div class="toolbar"><div><h2>Tanning opportunities</h2><p id="status" role="status">Loading market data…</p></div><div class="refresh-controls"><button id="refresh" type="button" title="15-second minimum cooldown">Refresh</button><span id="refresh-age" class="muted refresh-age">Not refreshed yet</span><label class="refresh-interval">Auto-refresh<select id="refresh-interval" aria-label="Automatic price refresh interval"><option value="15">15 sec</option><option value="30" selected>30 sec</option><option value="60">1 min</option><option value="120">2 min</option><option value="300">5 min</option><option value="0">Manual only</option></select></label></div></div>
+<div class="filters tanning-filters">
+<label>Tanner<select id="location"><option value="standard">Al Kharid / standard (20 GP)</option><option value="canifis">Canifis (45 GP)</option></select></label>
+<label>Budget (GP)<input id="budget" type="number" min="1" max="1000000000000" step="1" value="1100000"></label>
+<label>Buy raw hide<select id="buy"><option value="high">Instant-buy</option><option value="low">Slow buy</option></select></label>
+<label>Sell leather<select id="sell"><option value="low">Instant-sell</option><option value="high">Slow sell</option></select></label>
+<label>Hides / hour<input id="rate" type="number" min="1" max="10000" step="1" value="3500"></label>
+<label>Extra cost / hide (GP)<input id="extra" type="number" min="0" max="1000000" step="1" value="0" title="Optional stamina, energy or travel cost allocated per hide."></label>
+<label>Max. price age (min)<input id="max-age" type="number" min="1" max="1440" step="1" value="60"></label>
+<div><label class="inline-label"><input id="positive" type="checkbox"> Profitable only</label><label class="inline-label"><input id="show-volume" type="checkbox" checked> Show hourly volume</label></div>
+</div>
+<p class="note"><strong>Members only.</strong> Ellis in Al Kharid tans unnoted dragonhides for 20 GP each, with no skill or quest requirement. Take coins and hides to the tanner, tan all, then bank and repeat. Canifis costs 45 GP per hide. NPC tanning grants no XP; Lunar Tan Leather is not included.</p>
+<div class="results-bar"><p id="count" class="muted"></p><span id="ranking" class="muted">Net / hide ↓</span></div>
+<p id="volume-status" class="note" role="status">Loading hourly volume…</p>
+<p id="copy-status" class="copy-status muted" role="status">Click any item name to copy it.</p>
+<div class="table-wrap tanning-table" tabindex="0" aria-label="Dragonhide tanning opportunities"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div>
+<p class="note">Net profit per hide = leather sale price − 2% GE tax (rounded down) − raw hide price − tanning fee − optional extra cost. Each raw hide yields one leather.</p>
+<p class="note">Buy/sell volumes show selected trade-side units / total units on both sides. A dash means missing or stale data; 0 means no observed trades. Plan quantity is constrained by budget, including fees, and the raw hide's four-hour buy limit; active buy-limit markers are respected. Market capacity is the smaller observed side, not a plan cap or order book. GP/h assumes the selected processing speed and uninterrupted buying and selling; actual earnings depend on fills, bank runs and energy.</p>
+</section>
+<footer>Sources: <a href="https://oldschool.runescape.wiki/w/Dragonhide">Dragonhide tanning fees</a> · <a href="https://oldschool.runescape.wiki/w/Money_making_guide/Tanning_green_dragonhide">Al Kharid method</a> · <a href="https://oldschool.runescape.wiki/w/RuneScape:Real-time_Prices">OSRS Wiki prices</a> · <span id="refresh-description">Refreshes every 30 seconds while visible</span> · Browser only</footer>
+</main></body></html>
