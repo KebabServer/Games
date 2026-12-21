@@ -12,6 +12,8 @@ let records=Array.isArray(cached)?cached.filter(q=>q&&typeof q.name==='string'&&
 if(typeof wiki!=='object'||Array.isArray(wiki))wiki={};
 if(typeof exact!=='object'||Array.isArray(exact))exact={};
 const loading=new Set(),errors=new Map();
+const rewardDialog=$('quest-reward-dialog');
+let activeRewardId=null;
 const columns=[['Order','order'],['Quest','name'],['Membership','members'],['QP','qp'],['Difficulty','difficulty'],['Length','length'],['Requirements',null],['Rewards',null]];
 function cell(tr,value){const td=document.createElement('td');if(value!==undefined)td.textContent=value;tr.append(td);return td;}
 function link(text,href){const a=document.createElement('a');a.textContent=text;a.href=href;a.target='_blank';a.rel='noopener noreferrer';return a;}
@@ -68,22 +70,50 @@ function render(){
    const a=link(q.name,questURL(q.name));a.className='quest-name';wrap.append(cb,a);td.append(wrap);
    cell(tr,q.members?'Members':'F2P').className=q.members?'quest-members':'quest-free';
    cell(tr,q.qp??'—');cell(tr,q.difficulty||'—');cell(tr,q.length||'—');details(cell(tr),q.requirements,'requirements');
-   const rewardCell=cell(tr);details(rewardCell,q.rewards,'rewards');
-   const note=document.createElement('small');note.textContent=q.exact?'Wiki rewards · '+new Date(exact[id].time).toLocaleDateString():'Reward summary · check Wiki for full details';rewardCell.append(note);
-   const actions=document.createElement('div');actions.className='quest-reward-actions';actions.append(link('Full Wiki rewards',questURL(q.name)+'#Rewards'));
-   const button=document.createElement('button');button.type='button';button.className='quest-reward-button';button.disabled=loading.has(id);button.textContent=loading.has(id)?'Loading…':q.exact?'Refresh rewards':'Load Wiki rewards';
-   button.addEventListener('click',()=>loadReward(q));actions.append(button);rewardCell.append(actions);
-   if(errors.has(id)){const msg=document.createElement('small');msg.textContent='Could not load Wiki rewards. Open the Wiki link instead.';rewardCell.append(msg);}
+   const rewardCell=cell(tr);rewardCell.className='quest-reward-cell';
+   const actions=document.createElement('div');actions.className='quest-reward-actions';
+   const button=document.createElement('button');button.type='button';button.className='quest-reward-button';button.textContent='Load Wiki rewards';button.dataset.rewardId=id;button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-controls','quest-reward-dialog');button.setAttribute('aria-label','Load Wiki rewards for '+q.name);
+   button.addEventListener('click',()=>openReward(q));actions.append(button,link('Wiki',questURL(q.name)+'#Rewards'));rewardCell.append(actions);
    fragment.append(tr);
  }
  if(!rows.length){const tr=document.createElement('tr');cell(tr,'No matching quests.').colSpan=columns.length;fragment.append(tr);}
- $('quest-rows').replaceChildren(fragment);updateStatus();
+ $('quest-rows').replaceChildren(fragment);updateStatus();updateRewardDialog();
+}
+function updateRewardDialog(){
+ if(!activeRewardId)return;
+ const q=catalogue.find(x=>norm(x.name)===activeRewardId);
+ if(!q)return;
+ $('quest-reward-title').textContent=q.name+' — rewards';
+ $('quest-reward-wiki').href=questURL(q.name)+'#Rewards';
+ const body=$('quest-reward-details');body.replaceChildren();
+ details(body,q.rewards,'rewards');
+ let status=q.exact?'Wiki rewards · '+new Date(exact[activeRewardId].time).toLocaleDateString():'Saved reward summary · check Wiki for full details';
+ if(loading.has(activeRewardId))status+=' · Loading Wiki rewards…';
+ else if(errors.has(activeRewardId))status+=' · Could not refresh from Wiki; use the link below.';
+ $('quest-reward-status').textContent=status;
+}
+function openReward(q){
+ activeRewardId=norm(q.name);
+ updateRewardDialog();
+ if(!rewardDialog.open)rewardDialog.showModal();
+ loadReward(q);
 }
 async function loadReward(q){
- const id=norm(q.name);if(loading.has(id))return;loading.add(id);errors.delete(id);render();
+ const id=norm(q.name);if(loading.has(id))return;loading.add(id);errors.delete(id);updateRewardDialog();
  try{exact[id]=await fetchExact(q.name);saveJSON(storage,EXACT_KEY,exact);}
  catch{errors.set(id,true);}finally{loading.delete(id);render();}
 }
+$('quest-reward-close').addEventListener('click',()=>rewardDialog.close());
+rewardDialog.addEventListener('click',e=>{
+ if(e.target!==rewardDialog)return;
+ const r=rewardDialog.getBoundingClientRect();
+ if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)rewardDialog.close();
+});
+rewardDialog.addEventListener('close',()=>{
+ if(rewardDialog.open)return;
+ const id=activeRewardId;activeRewardId=null;
+ if(id){const trigger=document.querySelector('[data-reward-id="'+id+'"]');if(trigger)trigger.focus({preventScroll:true});}
+});
 for(const id of ['quest-search','quest-membership','quest-progress-filter'])$(id).addEventListener('input',()=>{page=0;render();});
 $('quest-prev').addEventListener('click',()=>{page--;render();});$('quest-next').addEventListener('click',()=>{page++;render();});
 window.addEventListener('storage',e=>{if(e.key===COMPLETION_KEY||e.key===null){progress.reload();render();}});
