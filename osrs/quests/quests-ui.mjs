@@ -41,11 +41,12 @@ function updateStatus(){
  $('quest-status').textContent=message.join(' · ');
  $('quest-retry').disabled=busy;
 }
+function filterValue(id){return $(id).querySelector('button[aria-pressed="true"]')?.dataset.value||'all';}
 function render(){
  catalogue=buildCatalogue(SEED,records,wiki,exact);
- const filter=$('quest-progress-filter').value;
+ const filter=filterValue('quest-progress-filter');
  const source=filter==='all'?catalogue:catalogue.filter(q=>progress.has(q.name)===(filter==='completed'));
- const rows=selectQuests(source,{membership:$('quest-membership').value,query:$('quest-search').value,sort,direction});
+ const rows=selectQuests(source,{membership:filterValue('quest-membership'),query:$('quest-search').value,sort,direction});
  for(const th of header.querySelectorAll('th[data-key]')){
    const active=th.dataset.key===sort,title=columns.find(c=>c[1]===th.dataset.key)[0];
    th.firstChild.textContent=title+(active?(direction==='asc'?' ↑':' ↓'):' ↕');
@@ -114,7 +115,15 @@ rewardDialog.addEventListener('close',()=>{
  const id=activeRewardId;activeRewardId=null;
  if(id){const trigger=document.querySelector('[data-reward-id="'+id+'"]');if(trigger)trigger.focus({preventScroll:true});}
 });
-for(const id of ['quest-search','quest-membership','quest-progress-filter'])$(id).addEventListener('input',()=>{page=0;render();});
+$('quest-search').addEventListener('input',()=>{page=0;render();});
+for(const id of ['quest-membership','quest-progress-filter']){
+ const buttons=[...$(id).querySelectorAll('button[data-value]')];
+ for(const button of buttons)button.addEventListener('click',()=>{
+   if(button.getAttribute('aria-pressed')==='true')return;
+   for(const option of buttons)option.setAttribute('aria-pressed',String(option===button));
+   page=0;render();
+ });
+}
 $('quest-prev').addEventListener('click',()=>{page--;render();});$('quest-next').addEventListener('click',()=>{page++;render();});
 window.addEventListener('storage',e=>{if(e.key===COMPLETION_KEY||e.key===null){progress.reload();render();}});
 async function refreshWiki(force=false){
