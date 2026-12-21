@@ -16,3 +16,13 @@
 .quest-reward-dialog-body ul{margin:0;padding-left:20px}
 .quest-reward-dialog-body li+li{margin-top:5px}
 .quest-reward-dialog-footer{border-top:1px solid var(--line)}
+
+/* Membership and progress: mutually exclusive, visible filter buttons. */
+.quest-filters{grid-template-columns:minmax(180px,1fr) max-content max-content;align-items:end}
+.quest-filter-group{margin:0;padding:0;border:0;min-width:0}
+.quest-filter-group legend{padding:0;margin:0 0 3px;color:var(--muted);font-size:12px}
+.quest-filter-buttons{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.quest-filter-buttons button{padding:6px 11px;font-size:12px;line-height:1.5;white-space:nowrap;min-height:33px}
+.quest-filter-buttons button[aria-pressed=true]{color:var(--bg);background:var(--gold);border-color:var(--gold);font-weight:650}
+@media(max-width:850px){.quest-filters{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end}.quest-filters>label{grid-column:1/-1}}
+@media(max-width:520px){.quest-filters{grid-template-columns:minmax(0,1fr);gap:8px}.quest-filter-buttons button{flex:1}}
