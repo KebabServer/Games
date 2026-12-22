@@ -1,50 +1,55 @@
-import {MODES,BOOSTS,PRAYERS,STYLES,SETS,TARGETS,EFFECTS,SPELLS,DEFAULTS,sanitize,calculate,nextUpgrades,spellById} from './max-hit-model.mjs?v=1';
+import {MODES,BOOSTS,PRAYERS,STYLES,SETS,TARGETS,SPELLS,sanitize} from './max-hit-model.mjs?v=2';
+import {COMPARE_DEFAULTS,compareAll,compareWeapon,requirementText,CATALOG} from './weapon-comparison.mjs?v=2';
 const $=id=>document.getElementById(id);
 const make=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
-const storageKey='osrs-max-hit-calculator-v1';
-const names={melee:'Melee',ranged:'Ranged',magic:'Magic'},colors={melee:'#e4a36f',ranged:'#a1d89b',magic:'#b9a2ff'};
-let mode='melee',setups=Object.fromEntries(MODES.map(m=>[m,{...DEFAULTS[m]}]));
-try{const saved=JSON.parse(localStorage.getItem(storageKey)||'null');if(saved){if(MODES.includes(saved.mode))mode=saved.mode;for(const m of MODES)setups[m]=sanitize(m,saved.setups?.[m]);}}catch{}
-function save(){try{localStorage.setItem(storageKey,JSON.stringify({mode,setups}));$('storage-status').textContent='Each style is saved separately in this browser.'}catch{$('storage-status').textContent='Browser storage is unavailable; your settings are temporary.'}}
-const num=(key,label,min,max,help='',wide=false,step=1)=>({key,label,min,max,step,help,wide,type:'number'});
-const select=(key,label,options,help='',wide=false)=>({key,label,options,help,wide,type:'select'});
-const check=(key,label)=>({key,label,type:'check'});
+const storageKey='osrs-weapon-comparison-v2',names={melee:'Melee',ranged:'Ranged',magic:'Magic'};
+let mode='melee',setups=Object.fromEntries(MODES.map(m=>[m,{...COMPARE_DEFAULTS[m]}]));
+const defaultFilters=()=>({world:'all',lower:false,usable:false,restricted:false,query:'',sort:'dps',dir:-1});
+let filters=Object.fromEntries(MODES.map(m=>[m,defaultFilters()])),openId=null;
+try{
+ const saved=JSON.parse(localStorage.getItem(storageKey)||'null');
+ if(saved){
+  if(MODES.includes(saved.mode))mode=saved.mode;
+  for(const m of MODES){setups[m]={...COMPARE_DEFAULTS[m],...saved.setups?.[m]};filters[m]={...defaultFilters(),...saved.filters?.[m],query:''};}
+ }else{
+  const prev=JSON.parse(localStorage.getItem('osrs-max-hit-calculator-v1')||'null');
+  if(prev){if(MODES.includes(prev.mode))mode=prev.mode;for(const m of MODES){const old=sanitize(m,prev.setups?.[m]);setups[m]={...COMPARE_DEFAULTS[m],...old,bonus:0,style:m==='melee'?'best':old.style,spell:m==='magic'&&SPELLS.find(x=>x.id===old.spell)?.group==='Powered staves'?'fire-blast':old.spell};}}
+ }
+}catch{}
+function save(){try{localStorage.setItem(storageKey,JSON.stringify({mode,setups,filters}));$('storage-status').textContent='Each style and its filters are saved in this browser.'}catch{$('storage-status').textContent='Browser storage unavailable. Settings are temporary.'}}
+const num=(key,label,min,max,help='',step=1)=>({key,label,min,max,step,help,type:'number'});
+const sel=(key,label,options,help='',wide=false)=>({key,label,options,help,wide,type:'select'});
+const chk=(key,label)=>({key,label,type:'check'});
 function fieldsFor(m,s){
  const stat=m==='melee'?'Strength':m==='ranged'?'Ranged':'Magic';
- const groups=[['Skill and boosts',[num('level',stat+' level',1,99),select('boost','Potion / boost',BOOSTS[m],'Divine variants use the same level boost.'),...(s.boost==='custom'?[num('customBoost','Custom level change',-99,50,'Enter negative values for drained stats.')]:[]),select('prayer','Prayer',PRAYERS[m],m==='magic'?'Magic damage bonus, not accuracy.':'Select the active damage prayer.',true)]]];
- if(m!=='magic'){
-  groups.push(['Equipment and style',[num('bonus',m==='melee'?'Total strength bonus':'Total ranged strength',-64,500,'Equipment Stats → Other bonuses. Include weapon and ammo.',true),select('style','Combat style',STYLES[m]),select('set','Armour set',SETS[m]),select('target','Target / Slayer bonus',TARGETS[m],'Slayer and Salve bonuses do not stack.',true)]]);
-  const effects=[select('effect','Weapon effect / special attack',EFFECTS[m],'Select an effect only when the weapon and target permit it.',true)];
-  if(s.effect==='custom')effects.push(num('multiplier','Final damage multiplier (%)',0,500,'100% = normal damage; 150% = 1.5×.',true,0.1));
-  if(s.effect==='dharok')effects.push(num('maxHp','Maximum Hitpoints',10,99),num('currentHp','Current Hitpoints',1,s.maxHp));
-  groups.push(['Attack modifiers',effects]);return groups;
+ const main=[num('level',stat+' level',1,99)];
+ if(m==='melee')main.push(num('attack','Attack level',1,99,'For weapon requirements.'));
+ main.push(sel('boost','Potion / boost',BOOSTS[m]));
+ if(s.boost==='custom')main.push(num('customBoost','Custom level change',-99,50));
+ main.push(sel('prayer','Prayer',PRAYERS[m]));
+ main.push(num('bonus',m==='magic'?'Other gear damage (%)':m==='ranged'?'Other ranged strength':'Other strength bonus',m==='magic'?0:-64,m==='magic'?100:400,'Exclude weapon, ammo and offhand; added automatically.',m==='magic'?.1:1));
+ main.push(num('chance','Assumed hit chance (%)',0,100,'100% = always hits; not target-specific.',.1));
+ if(m==='melee')main.push(sel('style','Combat style',[['best','Best strength style'],...STYLES.melee],'Falls back to a weapon’s available style.'));
+ if(m==='ranged')main.push(sel('style','Combat style',STYLES.ranged),sel('ammoTier','Ammunition',[['best','Best compatible'],['rune','Rune or lower'],['adamant','Adamant or lower']],'Normal ammo; no enchanted bolt procs.'));
+ if(m==='magic')main.push(sel('spell','Spell for non-powered staves',SPELLS.filter(x=>x.group!=='Powered staves').map(x=>[x.id,x.name+' · Lv '+x.level,x.group]),'Powered staves use their own spell.',true));
+ const extra=[num('offhand',m==='magic'?'Offhand magic damage (%)':m==='melee'?'Offhand strength':'Offhand ranged strength',m==='magic'?0:-64,m==='magic'?100:100,'Only applied to one-handed weapons.',m==='magic'?.1:1),num('defence','Defence level',1,99,'For weapon requirements.'),sel('target','Target / Slayer bonus',TARGETS[m],'Target bonuses must be applicable.',true),chk('wilderness','Wilderness NPC weapon bonuses')];
+ if(m!=='magic')extra.push(sel('set','Armour set',SETS[m]),chk('dragons','Dragon target (hunter weapons)'));
+ if(m==='melee')extra.push(sel('size','Scythe target size',[[1,'1×1'],[2,'2×2'],[3,'3×3 or larger']]));
+ if(m==='ranged')extra.push(chk('crystal','Full crystal armour (Crystal bow/Bowfa)'),num('strength','Strength level (Atlatl / Hunter’s spear)',1,99),num('meleeGear','Other melee strength (Atlatl / spear)',-64,400),sel('meleeBoost','Strength potion (Atlatl / spear)',BOOSTS.melee.filter(x=>x[0]!=='custom')));
+ if(m==='magic'){
+  extra.push(num('attack','Attack level',1,99,'For staff requirements.'),num('weakness','Matching elemental weakness (%)',0,200),chk('void','Elite Void mage (+5%)'),chk('chaos','Chaos gauntlets (+3 bolt base)'),chk('amulet','Matching elemental amulet'),chk('charge','Charge + matching cape'),sel('virtus','Virtus pieces',[[0,'None'],[1,'1'],[2,'2'],[3,'3']]),sel('tome','Matching charged tome',[['none','None'],['pvm','PvM'],['pvp','PvP']]),chk('toa','Shadow inside ToA (4× gear)'),sel('mark','Mark of Darkness',[[0,'Inactive'],[25,'Active']]),num('demonEff','Demonbane effectiveness (%)',0,200));
+  if(s.spell==='custom')extra.push(num('customBase','Custom base max hit',1,200));
  }
- const spell=spellById(s.spell),g=[select('spell','Spell / powered staff',SPELLS.map(x=>[x.id,x.name+' · Lv '+x.level,x.group]),'Elemental spell base damage scales within its tier.',true)];
- if(spell.id==='custom')g.push(num('customBase','Custom base max hit',1,200,'Before magic damage bonuses.',true));
- g.push(num('bonus','Equipment magic damage (%)',0,100,'Enter the unmultiplied total from Equipment Stats. Exclude elite Void’s 5%; select it below.',true,0.1));
- if(spell.id==='shadow')g.push(check('toa','Inside Tombs of Amascut (4× gear)'));
- g.push(select('target','Target / Slayer bonus',TARGETS.magic,'Select one applicable bonus.',true));
- groups.push(['Spell and equipment',g]);
- const extras=[check('void','Elite Void mage (+5%)')];
- if(spell.element){extras.push(num('weakness','Matching elemental weakness (%)',0,200,'Enter the target’s weakness for this spell element.',true));extras.push(check('amulet','Matching elemental amulet (+2 base)'));}
- if(spell.tier==='Bolt')extras.push(check('chaos','Chaos gauntlets (+3 base)'));
- if(spell.god)extras.push(check('charge','Charge + matching cape (+10 base)'));
- if(spell.group==='Standard spellbook')extras.push(check('smoke','Smoke / Twinflame staff (+10% base spell damage)'));
- if(spell.group==='Ancient Magicks')extras.push(select('virtus','Virtus pieces worn',[[0,'None'],[1,'1 piece (+3%)'],[2,'2 pieces (+6%)'],[3,'3 pieces (+9%)']],'Ancient Magicks bonus in addition to normal gear damage.',true));
- if(spell.demonbane){extras.push(select('mark','Mark of Darkness',[[0,'Inactive'],[25,'Active (+25%)'],[50,'Active with Purging staff (+50%)']]),num('demonEff','Target demonbane effectiveness (%)',0,200,'100% for normal demons.'));}
- if(['fire','water','earth'].includes(spell.element))extras.push(select('tome','Charged matching tome',[['none','None'],['pvm','PvM (+10%)'],['pvp','PvP (element-specific)']],'Use only with the matching spell element.',true));
- extras.push(num('multiplier','Custom final multiplier (%)',0,500,'100% = no extra effect. Only for modifiers applied after standard damage.',true,0.1));
- groups.push(['Damage modifiers',extras]);return groups;
+ return [main,extra];
 }
-const switching=new Set(['boost','effect','spell']);
 function drawFields(){
- const s=setups[mode],container=$('fields');container.replaceChildren();
- for(const [heading,fields] of fieldsFor(mode,s)){
-  const section=make('section',null,'field-group'),h=make('h3',heading),grid=make('div',null,'hit-fields');section.append(h,grid);
-  for(const field of fields){
+ const s=setups[mode],containers=[$('fields'),$('extra-fields')],groups=fieldsFor(mode,s);
+ for(let i=0;i<groups.length;i++){
+  const container=containers[i];container.replaceChildren();
+  for(const field of groups[i]){
    const wrap=make('div',null,'hit-field'+(field.wide?' wide':'')+(field.type==='check'?' check':''));
    const label=make('label',field.label),input=make(field.type==='select'?'select':'input');input.id='field-'+field.key;label.htmlFor=input.id;input.dataset.key=field.key;
-   if(field.type==='check'){input.type='checkbox';input.checked=s[field.key];label.prepend(input);wrap.append(label)}
+   if(field.type==='check'){input.type='checkbox';input.checked=!!s[field.key];label.prepend(input);wrap.append(label)}
    else{
     if(field.type==='select'){
      const optgroups=new Map();
@@ -54,70 +59,106 @@ function drawFields(){
       else input.append(o);
      }
     }else{input.type='number';input.inputMode=field.step===1?'numeric':'decimal';input.min=String(field.min);input.max=String(field.max);input.step=String(field.step);input.required=true;}
-    input.value=String(s[field.key]);wrap.append(label,input);
+    input.value=String(s[field.key]??COMPARE_DEFAULTS[mode][field.key]??'');wrap.append(label,input);
    }
    if(field.help){const hint=make('small',field.help);hint.id=input.id+'-help';input.setAttribute('aria-describedby',hint.id);wrap.append(hint)}
    input.addEventListener(field.type==='number'?'input':'change',()=>{
     if(!readFields())return;
-    if(switching.has(field.key)){drawFields();$('field-'+field.key)?.focus()}
-    else if(field.key==='maxHp'){setups[mode].currentHp=Math.min(setups[mode].maxHp,setups[mode].currentHp);drawFields();$('field-maxHp')?.focus()}
+    if(['boost','spell'].includes(field.key)){drawFields();$('field-'+field.key)?.focus()}
     save();render();
    });
-   grid.append(wrap);
+   container.append(wrap);
   }
-  container.append(section);
  }
 }
 function readFields(){
  const s={...setups[mode]};let valid=true;
- for(const input of $('fields').querySelectorAll('[data-key]')){
+ for(const input of document.querySelectorAll('#fields [data-key],#extra-fields [data-key]')){
   let value=input.type==='checkbox'?input.checked:input.value;
-  if(input.type==='number'){
-   value=Number(value);const ok=input.value.trim()!==''&&Number.isFinite(value)&&input.validity.valid;
-   input.setAttribute('aria-invalid',String(!ok));if(!ok)valid=false;
-  }
-  if(['virtus','mark'].includes(input.dataset.key))value=Number(value);
+  if(input.type==='number'){value=Number(value);const ok=input.value.trim()!==''&&Number.isFinite(value)&&input.validity.valid;input.setAttribute('aria-invalid',String(!ok));if(!ok)valid=false;}
+  if(['virtus','mark','size'].includes(input.dataset.key))value=Number(value);
   s[input.dataset.key]=value;
  }
- $('validation').hidden=valid;
- if(valid){setups[mode]=sanitize(mode,s);return true}
- render(false);return false;
+ $('validation').hidden=valid;if(!valid)return false;setups[mode]=s;return true;
 }
-const fmt=n=>n.toLocaleString('en-US',{maximumFractionDigits:2});
-function render(valid=true){
- const s=setups[mode],r=valid?calculate(mode,s):null,stat=mode==='melee'?'Strength':mode==='ranged'?'Ranged':'Magic';
- $('setup-title').textContent=names[mode]+' setup';$('attack-label').textContent=mode==='magic'?spellById(s.spell).name:names[mode];$('attack-label').style.setProperty('--accent',colors[mode]);
- $('mage-preset').hidden=mode!=='magic';
- $('max-hit').textContent=r?.max==null?'—':fmt(r.max);
- $('result-subtitle').textContent=r?.conditional?'Conditional maximum · per hit':'Per successful hit';
- $('normal-label').textContent=r?.conditional?'Normal max hit':'Attack';
- $('normal-hit').textContent=!r||r.max===null?'—':r.conditional?fmt(r.normal):mode==='magic'?spellById(s.spell).name:'Normal / selected weapon';
- $('multi-hit').hidden=!(r?.hits>1);$('multi-hit').textContent=r?.hits>1?'Up to '+r.hits+' hits · '+fmt(r.max*r.hits)+' total':'';
- $('level-label').textContent=stat+' level';$('bonus-label').textContent=mode==='magic'?'Magic damage bonus':mode==='ranged'?'Ranged strength bonus':'Strength bonus';
+const fmt=(n,d=1)=>n.toLocaleString('en-US',{maximumFractionDigits:d});
+const nameOf=r=>r.w.name;
+function updateSummary(list){
+ const ranked=[...list].filter(x=>x.dps!=null),best=ranked.sort((a,b)=>b.dps-a.dps)[0],max=[...ranked].sort((a,b)=>b.max-a.max)[0],speed=[...ranked].sort((a,b)=>a.ticks-b.ticks)[0];
+ for(const [key,r,v] of [['dps',best,best&&best.dps.toFixed(2)],['max',max,max&&fmt(max.max)],['speed',speed,speed&&speed.ticks+' ticks']]){
+  $('best-'+key).textContent=r?v:'—';$('best-'+key+'-name').textContent=r?nameOf(r):'—';
+ }
+}
+function sorted(list,f){
+ const vals={name:r=>r.w.name,req:r=>Math.max(0,...Object.values(r.w.req).filter(Number.isFinite)),ticks:r=>r.ticks,bonus:r=>r.bonus,max:r=>r.max,dps:r=>r.dps};
+ const get=vals[f.sort]||vals.dps;
+ return list.sort((a,b)=>{const av=get(a),bv=get(b);if(av==null||bv==null)return av==null?(bv==null?a.w.name.localeCompare(b.w.name):1):-1;let cmp=typeof av==='string'?av.localeCompare(bv):av-bv;return cmp*f.dir||a.w.name.localeCompare(b.w.name)});
+}
+function detail(r){
+ const row=make('tr',null,'detail-row'),cell=make('td');cell.colSpan=7;const grid=make('div',null,'weapon-details'),left=make('div'),right=make('div');
+ left.append(make('h3','Damage breakdown'));
+ if(r.baseResult?.rows){const dl=make('dl');for(const [k,v] of r.baseResult.rows){const d=make('div');d.append(make('dt',k),make('dd',v));dl.append(d)}left.append(dl);}
+ else left.append(make('p','No supported damage formula for this selection.'));
+ right.append(make('h3','Attack details'),make('p',r.ticks+' ticks · '+fmt(r.ticks*.6)+' seconds · '+(r.style||'weapon attack')));
+ if(r.ammo?.name&&r.ammo.name!=='—')right.append(make('p','Ammunition: '+r.ammo.name+' (+'+r.ammo.str+' strength)'));
+ if(r.parts.length)right.append(make('p','Maximum damage per attack: '+r.parts.join(' + ')+' = '+r.max));
+ if(r.dps!=null){
+  right.append(make('p','Estimated average damage/second at '+setups[mode].chance+'% hit chance: '+r.dps.toFixed(2)));
+  let level=null,bonus=null;const s=setups[mode],step=mode==='magic'?.1:1;
+  for(let l=s.level+1;l<=99;l++){const n=compareWeapon(r.w,mode,{...s,level:l});if(n.max>r.max){level=l;break}}
+  for(let i=1;i<=200;i++){const value=Math.round((s.bonus+i*step)*10)/10;if(value>(mode==='magic'?100:400))break;const n=compareWeapon(r.w,mode,{...s,bonus:value});if(n.max>r.max){bonus=value;break}}
+  right.append(make('p','Next hit: '+(level!=null?'level '+level:'no level increase through 99')+' · '+(bonus!=null?'other gear bonus '+fmt(bonus)+(mode==='magic'?'%':''):'no nearby gear breakpoint')));
+ }
+ for(const n of [...r.notes,...(r.baseResult?.notes||[])])right.append(make('p',n));
+ grid.append(left,right);cell.append(grid);row.append(cell);return row;
+}
+function buildRow(r){
+ const w=r.w,row=make('tr'),name=make('td'),nameLine=make('span',null,'weapon-name'),link=make('a',w.name);
+ link.href='https://oldschool.runescape.wiki/w/'+encodeURIComponent(w.name.replaceAll(' ','_'));link.target='_blank';link.rel='noopener';nameLine.append(link,make('span',w.members?'P2P':'F2P','weapon-tag'+(w.members?' member':'')));name.append(nameLine);
+ const tags=[w.type,w.two?'2-handed':null,r.ammo?.name&&r.ammo.name!=='—'?r.ammo.name:null,r.notes.length?'See details':null].filter(Boolean).join(' · ');
+ name.append(make('small',tags,'weapon-sub'));
+ const req=make('td',requirementText(w),'weapon-stat');if(!r.eligible)req.append(make('small','Above your entered levels','weapon-lock'));
+ const bonus=make('td',fmt(r.bonus)+(mode==='magic'?'%':''),'weapon-stat');
+ if(mode==='ranged'&&r.ammo?.str)bonus.append(make('small','+'+r.ammo.str+' ammo','weapon-sub'));
+ const speed=make('td',String(r.ticks),'weapon-stat weapon-tick');speed.append(make('small',fmt(r.ticks*.6)+'s','weapon-sub'));
+ const max=make('td',r.max==null?'—':fmt(r.max),'weapon-stat weapon-max');
+ if(r.parts.length>1)max.append(make('small',r.parts.join(' + '),'weapon-sub'));
+ const dps=make('td',r.dps==null?'—':r.dps.toFixed(2),'weapon-stat weapon-dps');
+ const buttonCell=make('td'),btn=make('button',openId===w.id?'Hide':'Details','row-detail');btn.type='button';btn.setAttribute('aria-expanded',String(openId===w.id));btn.setAttribute('aria-label',(openId===w.id?'Hide':'Show')+' details for '+w.name);
+ btn.onclick=()=>{openId=openId===w.id?null:w.id;render();};buttonCell.append(btn);
+ row.append(name,req,bonus,speed,max,dps,buttonCell);return row;
+}
+function render(){
+ const s=setups[mode],f=filters[mode];$('setup-title').textContent=names[mode]+' setup';$('mage-preset').hidden=mode!=='magic';
  $('wiki-link').href='https://oldschool.runescape.wiki/w/Maximum_'+mode+'_hit';
- const next=r?.max==null?{level:null,bonus:null}:nextUpgrades(mode,s);
- const suffix=mode==='magic'?'%':'';
- $('next-level').textContent=next.level?fmt(next.level.value):'—';
- $('next-level-detail').textContent=next.level?'+'+(next.level.value-s.level)+' levels → '+next.level.max+' hit':r?.max==null?'Enter valid setup':s.level===99?'Level cap reached':'No increase through 99';
- $('next-bonus').textContent=next.bonus?fmt(next.bonus.value)+suffix:'—';
- $('next-bonus-detail').textContent=next.bonus?'+'+fmt(next.bonus.value-s.bonus)+suffix+' → '+next.bonus.max+' hit':r?.max==null?'Enter valid setup':'No increase in allowed range';
- const notes=$('result-notes');notes.replaceChildren();notes.hidden=!r?.notes?.length;
- for(const n of r?.notes||[])notes.append(make('p',n));
- const breakdown=$('breakdown');breakdown.replaceChildren();
- for(const [label,value] of r?.rows||[]){const d=make('div');d.append(make('dt',label),make('dd',value));breakdown.append(d)}
+ $('dps-note').textContent='Estimated DPS at '+s.chance+'% hit chance, uninterrupted normal attacks. Max hit is damage per attack (multiple hits are shown separately). Not target-defence-adjusted; unique passives may be excluded.';
+ const list=sorted(compareAll(mode,s,f),f),tbody=$('weapon-rows'),fragment=document.createDocumentFragment();
+ for(const r of list){fragment.append(buildRow(r));if(openId===r.w.id)fragment.append(detail(r))}
+ tbody.replaceChildren(fragment);
+ $('table-count').textContent=list.length+' weapon'+(list.length===1?'':'s')+' shown · '+CATALOG.filter(w=>w.modes.includes(mode)).length+' catalogue entries';
+ $('empty-results').hidden=list.length>0;
+ $('bonus-sort').firstChild.textContent=mode==='magic'?'Total magic damage ':mode==='ranged'?'Total range strength ':'Total strength ';
+ updateSummary(list);
+ for(const th of document.querySelectorAll('[data-sort]')){const active=th.dataset.sort===f.sort;th.setAttribute('aria-sort',active?(f.dir===1?'ascending':'descending'):'none');th.querySelector('span').textContent=active?(f.dir===1?'↑':'↓'):''}
 }
-function switchMode(next){mode=next;for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===mode));$('validation').hidden=true;drawFields();save();render()}
+function switchMode(next){
+ mode=next;openId=null;$('validation').hidden=true;
+ for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
+ for(const b of document.querySelectorAll('[data-world]'))b.setAttribute('aria-pressed',String(b.dataset.world===filters[mode].world));
+ for(const [id,key] of [['show-lower','lower'],['usable-only','usable'],['restricted','restricted']])$(id).setAttribute('aria-pressed',String(!!filters[mode][key]));
+ $('weapon-search').value=filters[mode].query||'';drawFields();save();render();
+}
 for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>switchMode(b.dataset.mode);
-$('reset').onclick=()=>{setups[mode]={...DEFAULTS[mode]};switchMode(mode)};
-$('mage-preset').onclick=()=>{setups.magic={...DEFAULTS.magic};switchMode('magic')};
+for(const b of document.querySelectorAll('[data-world]'))b.onclick=()=>{filters[mode].world=b.dataset.world;switchMode(mode)};
+for(const [id,key] of [['show-lower','lower'],['usable-only','usable'],['restricted','restricted']])$(id).onclick=()=>{filters[mode][key]=!filters[mode][key];switchMode(mode)};
+$('weapon-search').addEventListener('input',e=>{filters[mode].query=e.target.value.trim();openId=null;render()});
+for(const b of document.querySelectorAll('[data-sort-key]'))b.onclick=()=>{const f=filters[mode],key=b.dataset.sortKey;f.dir=f.sort===key?-f.dir: ['name','req','ticks'].includes(key)?1:-1;f.sort=key;save();render()};
+$('reset').onclick=()=>{setups[mode]={...COMPARE_DEFAULTS[mode]};filters[mode]=defaultFilters();switchMode(mode)};
+$('mage-preset').onclick=()=>{setups.magic={...COMPARE_DEFAULTS.magic};filters.magic={...defaultFilters(),world:'f2p',lower:true};switchMode('magic')};
 $('import-levels').onclick=()=>{
- try{
-  const saved=JSON.parse(localStorage.getItem('osrs-combat-calculator-v1')||'null');
-  const keys={melee:'strength',ranged:'ranged',magic:'magic'};
-  let count=0;
-  for(const m of MODES){const l=saved?.levels?.[keys[m]];if(Number.isInteger(l)&&l>=1&&l<=99){setups[m].level=l;count++}}
-  if(!count){$('storage-status').textContent='No saved Combat Calculator levels found. Enter your levels there first.';return}
-  switchMode(mode);$('storage-status').textContent='Imported saved combat levels into all three styles.';
+ try{const saved=JSON.parse(localStorage.getItem('osrs-combat-calculator-v1')||'null')?.levels;if(!saved){$('storage-status').textContent='No saved Combat Calculator levels found.';return}
+ for(const m of MODES){const key=m==='melee'?'strength':m;const s=setups[m];for(const k of ['attack','strength','ranged','magic','defence'])if(Number.isInteger(saved[k])&&saved[k]>=1&&saved[k]<=99)s[k]=saved[k];if(Number.isInteger(saved[key]))s.level=saved[key]}
+ switchMode(mode);$('storage-status').textContent='Imported saved combat levels into all three styles.';
  }catch{$('storage-status').textContent='Could not read the saved Combat Calculator levels.'}
 };
 switchMode(mode);

@@ -2,35 +2,55 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
-<title>Max Hit Calculator | KebabServer</title>
-<link rel="stylesheet" href="../css/styles.css?v=25"><link rel="stylesheet" href="max-hit.css?v=1">
-<script type="module" src="max-hit-ui.mjs?v=1"></script>
+<title>Max Hit &amp; DPS Calculator | KebabServer</title>
+<link rel="stylesheet" href="../css/styles.css?v=25"><link rel="stylesheet" href="max-hit.css?v=2">
+<script type="module" src="max-hit-ui.mjs?v=2"></script>
 </head>
 <body><main class="shell hit-shell">
 <nav><a href="../../">KebabServer / Games</a><a href="../">GE Scanner</a><a href="../enchanting/">Amulet Enchanting</a><a href="../decanting/">Potion Decanting</a><a href="../tanning/">Dragonhide Tanning</a><a href="../quests/">Quests</a><a href="../transportation/">Transportation</a><a href="../combat/">Combat Calculator</a><a href="./" aria-current="page">Max Hit Calculator</a></nav>
-<header><h1>Max hit <span class="gold">calculator</span></h1><p class="muted">Calculate your highest possible hit and find the next damage breakpoint.</p></header>
+<header><h1>Max hit &amp; <span class="gold">DPS calculator</span></h1><p class="muted">Compare weapons using your skills, equipment and active bonuses.</p></header>
 <div class="hit-tabs" role="group" aria-label="Combat style">
 <button type="button" data-mode="melee" aria-pressed="true"><span aria-hidden="true">⚔️</span> Melee</button>
 <button type="button" data-mode="ranged" aria-pressed="false"><span aria-hidden="true">🏹</span> Ranged</button>
 <button type="button" data-mode="magic" aria-pressed="false"><span aria-hidden="true">✨</span> Magic</button>
 </div>
-<div class="hit-grid">
 <section class="panel setup-panel" aria-labelledby="setup-title">
-<div class="hit-panel-heading"><h2 id="setup-title">Melee setup</h2><button id="reset" type="button">Reset tab</button></div>
-<div class="setup-actions"><button id="import-levels" type="button">Use Combat Calculator levels</button><button id="mage-preset" type="button" hidden>60 Magic · F2P Fire Blast</button></div>
-<div id="fields"></div>
+<div class="hit-panel-heading"><h2 id="setup-title">Melee setup</h2><div class="setup-actions"><button id="import-levels" type="button">Import combat levels</button><button id="mage-preset" type="button" hidden>60 Magic · F2P Fire Blast</button><button id="reset" type="button">Reset tab</button></div></div>
+<div id="fields" class="compare-fields"></div>
+<details id="more-settings" class="more-settings"><summary>Additional equipment &amp; target modifiers</summary><div id="extra-fields" class="compare-fields"></div></details>
 <p id="validation" role="status" class="hit-warning" hidden>Enter a valid value in the highlighted field.</p>
 <p id="storage-status" class="note">Each style is saved separately in this browser.</p>
 </section>
-<div class="result-stack">
-<section class="panel hit-result" aria-labelledby="result-title">
-<div class="result-top"><div><h2 id="result-title">Maximum hit</h2><p id="result-subtitle" class="muted">Per successful hit</p></div><span id="attack-label" class="attack-label">Melee</span></div>
-<div class="primary-result"><output id="max-hit" aria-live="polite">—</output><div class="result-context"><span id="normal-label" class="muted">Attack</span><strong id="normal-hit">—</strong><span id="multi-hit" class="muted" hidden></span></div></div>
-<div class="breakpoints"><h3>Next max hit</h3><div class="breakpoint-grid"><div><small id="level-label">Strength level</small><strong id="next-level">—</strong><span id="next-level-detail" class="muted"></span></div><div><small id="bonus-label">Strength bonus</small><strong id="next-bonus">—</strong><span id="next-bonus-detail" class="muted"></span></div></div><p class="note">Theoretical increases, holding all other selections fixed. Not a list of obtainable gear.</p></div>
-<div id="result-notes" class="result-notes" hidden></div>
+<section class="panel compare-panel" aria-labelledby="comparison-title">
+<div class="hit-panel-heading"><div><h2 id="comparison-title">Weapon comparison</h2><p id="table-count" class="muted" role="status"></p></div><div class="table-source"><a id="wiki-link" href="https://oldschool.runescape.wiki/w/Maximum_melee_hit" target="_blank" rel="noopener">Wiki formula ↗</a></div></div>
+<div class="comparison-filters">
+<label class="weapon-search">Search weapons<input type="search" id="weapon-search" placeholder="e.g. rune scimitar" autocomplete="off"></label>
+<div class="filter-group"><span>Availability</span><div class="filter-buttons" role="group" aria-label="Availability"><button data-world="all" aria-pressed="true">All</button><button data-world="f2p" aria-pressed="false">F2P</button><button data-world="members" aria-pressed="false">Members</button></div></div>
+<div class="filter-group"><span>Weapon filters</span><div class="filter-buttons" role="group" aria-label="Weapon filters"><button id="show-lower" aria-pressed="false">Show below rune</button><button id="usable-only" aria-pressed="false">My levels only</button><button id="restricted" aria-pressed="false">Activity weapons</button></div></div>
+</div>
+<div class="compare-summary" aria-live="polite">
+<div><small>Best estimated DPS</small><strong id="best-dps">—</strong><span id="best-dps-name" class="muted">—</span></div>
+<div><small>Highest max hit</small><strong id="best-max">—</strong><span id="best-max-name" class="muted">—</span></div>
+<div><small>Fastest attack</small><strong id="best-speed">—</strong><span id="best-speed-name" class="muted">—</span></div>
+</div>
+<p class="note table-explanation" id="dps-note">DPS assumes the selected hit chance and uninterrupted normal attacks. Max hit is the total damage per attack; multiple hits are shown below it.</p>
+<div class="table-wrap weapon-table-wrap">
+<table class="weapon-table">
+<thead><tr>
+<th scope="col" data-sort="name"><button type="button" data-sort-key="name">Weapon <span></span></button></th>
+<th scope="col" data-sort="req"><button type="button" data-sort-key="req">Requirements <span></span></button></th>
+<th scope="col" data-sort="bonus"><button type="button" data-sort-key="bonus" id="bonus-sort">Damage bonus <span></span></button></th>
+<th scope="col" data-sort="ticks"><button type="button" data-sort-key="ticks">Attack ticks <span></span></button></th>
+<th scope="col" data-sort="max"><button type="button" data-sort-key="max">Max hit <span></span></button></th>
+<th scope="col" data-sort="dps" aria-sort="descending"><button type="button" data-sort-key="dps">Est. DPS <span>↓</span></button></th>
+<th scope="col">Details</th>
+</tr></thead><tbody id="weapon-rows"></tbody>
+</table></div>
+<div id="empty-results" class="empty-results" hidden>No weapons match these filters. Try showing below-rune weapons or clearing the search.</div>
+<p id="table-footnote" class="note">Rune-tier filtering hides named lower material tiers and weapons with a main combat requirement below 40. Some F2P ranged and magic weapons are below that threshold. Activity weapons are hidden separately.</p>
 </section>
-<section class="panel breakdown-panel"><div class="hit-panel-heading"><h2>Damage breakdown</h2><a id="wiki-link" href="https://oldschool.runescape.wiki/w/Maximum_melee_hit" target="_blank" rel="noopener">Wiki formula ↗</a></div><dl id="breakdown"></dl></section>
-</div>
-</div>
-<footer class="note source-note">Sources: <a href="https://oldschool.runescape.wiki/w/Maximum_melee_hit" target="_blank" rel="noopener">Maximum melee hit</a> · <a href="https://oldschool.runescape.wiki/w/Maximum_ranged_hit" target="_blank" rel="noopener">Maximum ranged hit</a> · <a href="https://oldschool.runescape.wiki/w/Maximum_magic_hit" target="_blank" rel="noopener">Maximum magic hit</a>. Uses Wiki rounding rules for the included effects. Enter total equipment bonuses manually. Does not calculate accuracy, DPS, all weapon effects, or monster-specific damage caps. Check equipment, quest and prayer requirements in-game.</footer>
+<footer class="note source-note">
+Damage formulas: <a href="https://oldschool.runescape.wiki/w/Maximum_melee_hit" target="_blank" rel="noopener">Melee</a> · <a href="https://oldschool.runescape.wiki/w/Maximum_ranged_hit" target="_blank" rel="noopener">Ranged</a> · <a href="https://oldschool.runescape.wiki/w/Maximum_magic_hit" target="_blank" rel="noopener">Magic</a> · <a href="https://oldschool.runescape.wiki/w/Damage_per_second/Melee" target="_blank" rel="noopener">DPS</a> · <a href="https://oldschool.runescape.wiki/w/Attack_speed" target="_blank" rel="noopener">Attack speed</a>.
+Equipment statistics from <a href="https://github.com/weirdgloop/osrs-dps-calc/blob/main/cdn/json/equipment.json" target="_blank" rel="noopener">OSRS Wiki DPS calculator data</a> (Wiki contributors, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>); equipment requirements and membership from <a href="https://github.com/RSPSApp/osrsreboxed-db" target="_blank" rel="noopener">osrsreboxed-db</a>. Uses a static data snapshot; cosmetic/equivalent variants and inactive/broken items are consolidated or excluded. Equipment skill checks do not include quests. Special attacks, enemy defence, poison, most enemy-specific passives and attack downtime are not simulated.
+</footer>
 </main></body></html>

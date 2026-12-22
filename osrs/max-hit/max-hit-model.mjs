@@ -37,7 +37,7 @@ export const SPELLS=[...elemental,
  ...['Saradomin Strike','Claws of Guthix','Flames of Zamorak'].map((name,i)=>fixed(['saradomin','guthix','zamorak'][i],name,60,20,'Standard spellbook',{god:true})),
  ...ancient,
  ...[['ghostly','Ghostly Grasp',35,12],['skeletal','Skeletal Grasp',56,17],['undead-grasp','Undead Grasp',79,24],['inferior-demonbane','Inferior Demonbane',44,16],['superior-demonbane','Superior Demonbane',62,23],['dark-demonbane','Dark Demonbane',82,30]].map(([id,name,level,base])=>fixed(id,name,level,base,'Arceuus spellbook',{demonbane:id.includes('demonbane')})),
- powered('trident-seas','Trident of the seas',75,-5),powered('trident-swamp','Trident of the swamp',78,-2),powered('sang','Sanguinesti staff',82,-1),powered('shadow','Tumeken’s shadow',85,1),
+ powered('trident-seas','Trident of the seas',75,-5),powered('trident-swamp','Trident of the swamp',78,-2),powered('sang','Sanguinesti staff',82,0),powered('shadow','Tumeken’s shadow',85,1),powered('eye','Eye of Ayak',83,-6),powered('thammaron','Thammaron’s sceptre',60,-8),powered('accursed','Accursed sceptre',70,-6),powered('zorya','Zorya’s tome',80,-10),{id:'warped',name:'Warped sceptre',level:62,group:'Powered staves',formula:'warped'}, {id:'bone',name:'Bone staff',level:50,group:'Powered staves',formula:'bone'},
  {id:'custom',name:'Custom spell / weapon base max',level:1,group:'Other'}];
 export const DEFAULTS={
  melee:{level:1,boost:'none',customBoost:0,prayer:'none',style:'aggressive',bonus:0,set:'none',target:'none',effect:'none',multiplier:100,maxHp:99,currentHp:1},
@@ -109,6 +109,8 @@ function magic(s){
   let i=spell.levels.findLastIndex(l=>level>=l);
   base=spell.damages[Math.max(0,i)];
  }else if(spell.offset!==undefined)base=Math.max(1,Math.floor(level/3)+spell.offset);
+ else if(spell.formula==='warped')base=Math.max(1,Math.floor((8*level+96)/37));
+ else if(spell.formula==='bone')base=Math.max(1,Math.floor(level/3)-5)+10;
  else if(spell.id==='dart')base=Math.floor(level/10)+10;
  else if(spell.id==='dart-e')base=Math.floor(level/6)+13;
  else if(spell.id==='custom')base=s.customBase;
