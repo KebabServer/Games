@@ -45,7 +45,8 @@ export function calculateEnchant(mapping,latest,{membership='free',level=99,quan
   const limit=validPrice(input?.limit)?input.limit:null;
   const qty=Math.max(1,Math.floor(quantity));
   const rate=Math.max(1,Math.floor(casts));
-  return {...r,inputId:input?.id,outputId:output?.id,buyPrice:b.value,sellPrice:s.value,runeCost,cost,tax,profit,
+  return {...r,inputId:input?.id,outputId:output?.id,buyPrice:b.value,sellPrice:s.value,inputHighAlch:validPrice(input?.highalch)?input.highalch:null,
+    outputHighAlch:validPrice(output?.highalch)?output.highalch:null,runeCost,cost,tax,profit,
     roi:profit===null?null:profit/cost*100,capital:cost===null?null:cost*qty,batchProfit:profit===null?null:profit*qty,
     hourly:profit===null?null:profit*rate,xpHourly:r.xp*rate,xpBatch:r.xp*qty,limit,overLimit:limit!==null&&qty>limit,
     buyAge:b.age,sellAge:s.age,fresh,runeText:Object.entries(required).map(([n,c])=>c+' '+n.toLowerCase()+(staff&&elemental.has(n)?' (staff)':'')).join(', ')};

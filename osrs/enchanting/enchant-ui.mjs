@@ -4,13 +4,13 @@ import {loadMapping,loadLatest,cachedLatest,readCache} from '../js/api.mjs';
 import {validMapping} from '../js/market.mjs';
 import {addHelp} from '../js/help-v2.mjs?v=11';
 import {sortRows} from '../js/trading.mjs';
-import {calculateEnchant} from '../js/enchant.mjs?v=1';
+import {calculateEnchant} from '../js/enchant.mjs?v=2';
 const $=id=>document.getElementById(id);
 const itemSelection=createItemSelection($('rows'),$('copy-status'));
 const fmt=n=>Number.isFinite(n)?n.toLocaleString('en-US',{maximumFractionDigits:2}):'—';
 const numeric=(id,d,min,max)=>{const s=$(id).value,n=s===''?d:Number(s);return Number.isFinite(n)?Math.min(max,Math.max(min,Math.floor(n))):d;};
 const columns=[
- ['Input amulet','name'],['Enchanted amulet','output'],['Magic lvl','level'],['Net profit','profit','profit'],['Buy price','buyPrice'],['Sell price','sellPrice'],['Runes / cast','runeCost'],['GE tax','tax','tax'],['ROI','roi','roi'],['4h limit','limit','limit'],['Batch capital','capital'],['Batch profit','batchProfit'],['GP/h','hourly'],['XP/h','xpHourly'],['XP / cast','xp'],['Buy age (min)','buyAge'],['Sell age (min)','sellAge']
+ ['Input amulet','name'],['Enchanted amulet','output'],['Magic lvl','level'],['Net profit','profit','profit'],['Buy price','buyPrice'],['Sell price','sellPrice'],['Input high alch (gp)','inputHighAlch'],['Enchanted high alch (gp)','outputHighAlch'],['Runes / cast','runeCost'],['GE tax','tax','tax'],['ROI','roi','roi'],['4h limit','limit','limit'],['Batch capital','capital'],['Batch profit','batchProfit'],['GP/h','hourly'],['XP/h','xpHourly'],['XP / cast','xp'],['Buy age (min)','buyAge'],['Sell age (min)','sellAge']
 ];
 let mapping=[],latest={},lastFetch=null,lastAttempt=0,busy=false,sort='profit',direction='desc';
 const intervalSeconds=bindRefreshPreference($('refresh-interval'),$('refresh-description'),poll);

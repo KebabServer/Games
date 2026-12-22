@@ -1,4 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {calculateEnchant,RECIPES} from '../osrs/js/enchant.mjs';
+import {sortRows} from '../osrs/js/trading.mjs';
 const now=100000;
 const map=[{id:1,name:'Sapphire amulet',limit:50},{id:2,name:'Amulet of magic'},{id:3,name:'Topaz amulet'},{id:4,name:'Burning amulet(5)'},{id:5,name:'Zenyte amulet'},{id:6,name:'Amulet of torture'}];
 const q=(high,low=high)=>({high,low,highTime:now,lowTime:now});
@@ -10,3 +11,19 @@ test('burning amulet produced with five charges',()=>{const r=calculateEnchant(m
 test('blood and soul runes cannot be supplied by elemental staff',()=>{const r=calculateEnchant(map,prices,{now,membership:'all'}).find(r=>r.tier===7);assert.equal(r.runeCost,1100);assert.equal(r.profit,2800);});
 test('stale prices suppress only profit',()=>{const r=calculateEnchant(map,{...prices,1:{...prices[1],highTime:now-3601}},{now})[0];assert.equal(r.buyPrice,500);assert.equal(r.profit,null);});
 test('magic level filters and missing observations stay visible',()=>{const r=calculateEnchant([],{}, {now,level:7});assert.equal(r.length,1);assert.equal(r[0].profit,null);});
+test('high alchemy values for both amulets are independent of trade freshness and sort numerically',()=>{
+ const mapping=map.map(i=>({...i,highalch:i.id===1?300:i.id===2?500:i.id===3?0:i.id===4?null:i.id===5?1200:i.id===6?1600:undefined}));
+ const rows=calculateEnchant(mapping,{}, {now,membership:'all'});
+ const sapphire=rows.find(r=>r.inputId===1),topaz=rows.find(r=>r.inputId===3),zenyte=rows.find(r=>r.inputId===5),missing=rows.find(r=>r.input==='Ruby amulet');
+ assert.equal(sapphire.inputHighAlch,300);
+ assert.equal(sapphire.outputHighAlch,500);
+ assert.equal(sapphire.profit,null);
+ assert.equal(topaz.inputHighAlch,null);
+ assert.equal(topaz.outputHighAlch,null);
+ assert.equal(missing.inputHighAlch,null);
+ assert.equal(missing.outputHighAlch,null);
+ assert.equal(zenyte.inputHighAlch,1200);
+ assert.equal(zenyte.outputHighAlch,1600);
+ assert.equal(sortRows(rows,'outputHighAlch','desc')[0],zenyte);
+ assert.equal(sortRows(rows,'inputHighAlch','asc')[0],sapphire);
+});
