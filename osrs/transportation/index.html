@@ -7,7 +7,7 @@
   <title>OSRS Transportation | KebabServer</title>
   <link rel="stylesheet" href="../css/styles.css?v=25">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-  <link rel="stylesheet" href="transport.css?v=2">
+  <link rel="stylesheet" href="transport.css?v=3">
 </head>
 <body>
 <main class="shell transport-shell">
@@ -19,7 +19,7 @@
   <section class="atlas" aria-label="Transportation atlas">
     <div class="atlas-controls">
       <label class="travel-search"><span class="sr-only">Search enabled transport layers</span><input id="travel-search" type="search" placeholder="Search a place, item, code or requirement…" autocomplete="off"></label>
-      <div class="membership-control"><span class="filter-label">World</span>
+      <div class="membership-control"><span class="filter-label">Membership</span>
         <div class="travel-buttons" id="membership" aria-label="Membership">
           <button type="button" data-access="all" aria-pressed="true">All</button>
           <button type="button" data-access="free" aria-pressed="false">F2P</button>
@@ -63,6 +63,7 @@
         <div class="sidebar-tabs" role="tablist" aria-label="Sidebar views">
           <button type="button" role="tab" id="tab-directory" aria-controls="pane-directory" aria-selected="true">Directory</button>
           <button type="button" role="tab" id="tab-filters" aria-controls="pane-filters" aria-selected="false">Filters</button>
+          <button type="button" role="tab" id="tab-levels" aria-controls="pane-levels" aria-selected="false">Levels</button>
           <button type="button" role="tab" id="tab-details" aria-controls="pane-details" aria-selected="false">Details</button>
         </div>
         <section class="sidebar-pane directory-pane" id="pane-directory" role="tabpanel" aria-labelledby="tab-directory">
@@ -79,6 +80,8 @@
           <div id="category-buttons" class="category-buttons"></div>
           <p class="note" id="local-status">Enable local layers to load shortcuts and passages. They appear as you zoom closer.</p>
           <p class="note">F2P and Members show confirmed membership categories. Routes with unverified access appear under All.</p>
+        </section>
+        <section class="sidebar-pane filter-pane" id="pane-levels" role="tabpanel" aria-labelledby="tab-levels" hidden>
           <div class="profile-heading"><h2>My skill levels</h2><button type="button" id="clear-profile">Clear</button></div>
           <label class="check-line"><input id="level-filter" type="checkbox"> Hide routes above my entered levels</label>
           <div id="profile-fields" class="profile-fields"></div>
@@ -96,6 +99,6 @@
   </section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-<script type="module" src="transport.mjs?v=2"></script>
+<script type="module" src="transport.mjs?v=3"></script>
 </body>
 </html>
