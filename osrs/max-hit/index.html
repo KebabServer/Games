@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
+<title>Max Hit Calculator | KebabServer</title>
+<link rel="stylesheet" href="../css/styles.css?v=25"><link rel="stylesheet" href="max-hit.css?v=1">
+<script type="module" src="max-hit-ui.mjs?v=1"></script>
+</head>
+<body><main class="shell hit-shell">
+<nav><a href="../../">KebabServer / Games</a><a href="../">GE Scanner</a><a href="../enchanting/">Amulet Enchanting</a><a href="../decanting/">Potion Decanting</a><a href="../tanning/">Dragonhide Tanning</a><a href="../quests/">Quests</a><a href="../transportation/">Transportation</a><a href="../combat/">Combat Calculator</a><a href="./" aria-current="page">Max Hit Calculator</a></nav>
+<header><h1>Max hit <span class="gold">calculator</span></h1><p class="muted">Calculate your highest possible hit and find the next damage breakpoint.</p></header>
+<div class="hit-tabs" role="group" aria-label="Combat style">
+<button type="button" data-mode="melee" aria-pressed="true"><span aria-hidden="true">⚔️</span> Melee</button>
+<button type="button" data-mode="ranged" aria-pressed="false"><span aria-hidden="true">🏹</span> Ranged</button>
+<button type="button" data-mode="magic" aria-pressed="false"><span aria-hidden="true">✨</span> Magic</button>
+</div>
+<div class="hit-grid">
+<section class="panel setup-panel" aria-labelledby="setup-title">
+<div class="hit-panel-heading"><h2 id="setup-title">Melee setup</h2><button id="reset" type="button">Reset tab</button></div>
+<div class="setup-actions"><button id="import-levels" type="button">Use Combat Calculator levels</button><button id="mage-preset" type="button" hidden>60 Magic · F2P Fire Blast</button></div>
+<div id="fields"></div>
+<p id="validation" role="status" class="hit-warning" hidden>Enter a valid value in the highlighted field.</p>
+<p id="storage-status" class="note">Each style is saved separately in this browser.</p>
+</section>
+<div class="result-stack">
+<section class="panel hit-result" aria-labelledby="result-title">
+<div class="result-top"><div><h2 id="result-title">Maximum hit</h2><p id="result-subtitle" class="muted">Per successful hit</p></div><span id="attack-label" class="attack-label">Melee</span></div>
+<div class="primary-result"><output id="max-hit" aria-live="polite">—</output><div class="result-context"><span id="normal-label" class="muted">Attack</span><strong id="normal-hit">—</strong><span id="multi-hit" class="muted" hidden></span></div></div>
+<div class="breakpoints"><h3>Next max hit</h3><div class="breakpoint-grid"><div><small id="level-label">Strength level</small><strong id="next-level">—</strong><span id="next-level-detail" class="muted"></span></div><div><small id="bonus-label">Strength bonus</small><strong id="next-bonus">—</strong><span id="next-bonus-detail" class="muted"></span></div></div><p class="note">Theoretical increases, holding all other selections fixed. Not a list of obtainable gear.</p></div>
+<div id="result-notes" class="result-notes" hidden></div>
+</section>
+<section class="panel breakdown-panel"><div class="hit-panel-heading"><h2>Damage breakdown</h2><a id="wiki-link" href="https://oldschool.runescape.wiki/w/Maximum_melee_hit" target="_blank" rel="noopener">Wiki formula ↗</a></div><dl id="breakdown"></dl></section>
+</div>
+</div>
+<footer class="note source-note">Sources: <a href="https://oldschool.runescape.wiki/w/Maximum_melee_hit" target="_blank" rel="noopener">Maximum melee hit</a> · <a href="https://oldschool.runescape.wiki/w/Maximum_ranged_hit" target="_blank" rel="noopener">Maximum ranged hit</a> · <a href="https://oldschool.runescape.wiki/w/Maximum_magic_hit" target="_blank" rel="noopener">Maximum magic hit</a>. Uses Wiki rounding rules for the included effects. Enter total equipment bonuses manually. Does not calculate accuracy, DPS, all weapon effects, or monster-specific damage caps. Check equipment, quest and prayer requirements in-game.</footer>
+</main></body></html>
