@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Combat Level Calculator | KebabServer</title>
+  <link rel="stylesheet" href="../css/styles.css?v=25">
+  <link rel="stylesheet" href="combat.css?v=1">
+  <script type="module" src="combat-ui.mjs?v=1"></script>
+</head>
+<body>
+<main class="shell combat-shell">
+  <nav><a href="../../">KebabServer / Games</a><a href="../">GE Scanner</a><a href="../enchanting/">Amulet Enchanting</a><a href="../decanting/">Potion Decanting</a><a href="../tanning/">Dragonhide Tanning</a><a href="../quests/">Quests</a><a href="../transportation/">Transportation</a><a href="./" aria-current="page">Combat Calculator</a></nav>
+  <header><h1>Combat level <span class="gold">calculator</span></h1><p class="muted">Calculate your combat level and plan skill increases without accidentally changing it.</p></header>
+  <div class="combat-grid">
+    <section class="panel skill-panel" aria-labelledby="skills-heading">
+      <div class="panel-heading">
+        <h2 id="skills-heading">Your combat skills</h2>
+        <button id="reset-levels" type="button" class="secondary-button">Reset</button>
+      </div>
+      <div id="skill-fields" class="skill-fields"></div>
+      <div id="validation-message" role="status" class="validation-message" hidden>Enter whole skill levels from 1–99 (Hitpoints: 10–99).</div>
+      <div class="preset-row">
+        <span class="muted">Presets</span>
+        <button type="button" data-preset="fresh">Fresh account</button>
+        <button type="button" data-preset="mage">60 Magic / 40 HP</button>
+        <button type="button" data-preset="maxed">Maxed</button>
+      </div>
+      <details class="estimate-settings">
+        <summary>Optional Hitpoints estimation</summary>
+        <label class="combat-check"><input id="estimate-hp" type="checkbox"> Estimate Hitpoints from combat skill XP</label>
+        <div id="estimate-options" hidden>
+          <label class="combat-check"><input id="exclude-magic" type="checkbox"> Exclude Magic (e.g. alching)</label>
+          <label class="combat-check"><input id="exclude-ranged" type="checkbox"> Exclude Ranged (e.g. cannon)</label>
+        </div>
+        <p class="note">Estimate only: assumes level-start XP and approximately 3 offensive XP per 1 Hitpoints XP. Magic spells, quest XP, cannoning and other training methods can make this inaccurate.</p>
+      </details>
+      <p id="save-status" class="note save-status" role="status">Levels are saved in this browser.</p>
+    </section>
+    <section class="panel result-panel" aria-labelledby="combat-level-heading">
+      <div class="result-header">
+        <div><h2 id="combat-level-heading">Combat level</h2><output id="combat-level" aria-live="polite">—</output></div>
+        <div class="style-summary"><span class="muted">Dominant style</span><strong id="dominant-style">—</strong><span id="exact-combat" class="muted"></span></div>
+      </div>
+      <div class="progress-label"><span id="next-progress-label">Progress to next level</span><span id="next-progress-value">—</span></div>
+      <progress id="combat-progress" value="0" max="1" aria-label="Progress to next combat level"></progress>
+      <p id="progress-note" class="note"></p>
+      <div class="base-row"><span>Base contribution <small>(Defence, HP, Prayer)</small></span><strong id="base-value">—</strong></div>
+      <div id="style-breakdown" class="style-breakdown"></div>
+      <p class="note breakdown-note">Only your highest offensive contribution is added to the base. The final value rounds down.</p>
+    </section>
+  </div>
+  <section class="panel training-panel" aria-labelledby="training-heading">
+    <div class="panel-heading planner-heading">
+      <div><h2 id="training-heading">Combat level planner</h2><p class="muted">See the effect of training one skill at a time.</p></div>
+      <div class="planner-actions">
+        <button type="button" id="next-target" aria-pressed="true">Next level</button>
+        <label class="custom-target-label">Custom target<input id="custom-target" type="number" min="3" max="126" step="1" placeholder="40" aria-label="Custom target combat level"></label>
+        <button type="button" id="undo-preview" disabled>Undo preview</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="training-table">
+        <thead><tr><th scope="col">Skill</th><th scope="col">Current</th><th scope="col">Max at current combat</th><th scope="col" id="target-header">To next combat level</th><th scope="col">Preview</th></tr></thead>
+        <tbody id="training-rows"></tbody>
+      </table>
+    </div>
+    <p id="training-note" class="note"></p>
+  </section>
+  <p class="note source-note">Formula: <a href="https://oldschool.runescape.wiki/w/Combat_level" target="_blank" rel="noopener">OSRS Wiki – Combat level</a>. Uses unboosted skill levels and the in-game rounding rules. The calculator does not import HiScores; enter your levels manually.</p>
+</main>
+</body>
+</html>
