@@ -1,12 +1,101 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>OSRS Transportation | KebabServer</title>
-<link rel="stylesheet" href="../css/styles.css?v=25"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"><link rel="stylesheet" href="transport.css?v=1"></head>
-<body><main class="shell transport-shell"><nav><a href="../../">KebabServer / Games</a><a href="../">GE Scanner</a><a href="../enchanting/">Amulet Enchanting</a><a href="../decanting/">Potion Decanting</a><a href="../tanning/">Dragonhide Tanning</a><a href="../quests/">Quests</a><a href="./" aria-current="page">Transportation</a></nav>
-<header><h1>OSRS <span class="gold">Transportation</span></h1><p class="muted">Explore Gielinor's travel networks, teleport destinations, moorings and shortcuts.</p></header>
-<section class="panel transport-panel" aria-label="Transportation atlas">
-<div class="travel-controls"><label class="travel-search">Search destinations, items or requirements<input id="travel-search" type="search" placeholder="Varrock, fairy ring AIQ, Sailing, 30 Magic…"></label><div><span class="filter-label">Membership</span><div class="travel-buttons" id="membership" aria-label="Membership"><button data-access="all" aria-pressed="true">All</button><button data-access="free" aria-pressed="false">F2P only</button><button data-access="members" aria-pressed="false">Members only</button></div></div></div>
-<div class="layer-controls"><div class="layer-heading"><h2>Transportation layers</h2><button id="reset-layers" type="button">Reset layers</button></div><div class="travel-buttons" id="group-buttons"></div><div id="category-buttons" class="category-buttons"></div><p class="note" id="local-status">Local shortcuts and passages can be enabled separately; they are hidden initially to keep the overview readable.</p></div>
-<div class="travel-workspace"><div class="map-area"><div class="map-toolbar"><div class="travel-buttons" id="plane-buttons" aria-label="Map level"><button data-plane="0" aria-pressed="true">Ground</button><button data-plane="1" aria-pressed="false">Floor 1</button><button data-plane="2" aria-pressed="false">Floor 2</button><button data-plane="3" aria-pressed="false">Floor 3</button></div><div class="travel-buttons"><button id="world-view">World view</button><button id="fit-results">Fit results</button></div></div><div id="world-map" aria-label="Interactive Gielinor world map"></div><div class="map-footer"><span id="map-status" role="status">Loading map…</span><span id="map-coordinate"></span><a id="external-map" href="https://mejrs.github.io/osrs.html" target="_blank" rel="noopener">Open full world map ↗</a></div><p class="note">Click a marker to see its transportation options. Dashed lines show connections, not walking or sailing paths. Dungeons and instances may be outside the surface overview; choose a result to jump there.</p></div>
-<aside class="travel-sidebar"><div class="result-header"><h2>Transport directory</h2><span id="result-count" role="status">Loading catalogue…</span></div><section id="selected-transport" aria-live="polite" class="selected-transport"><p class="muted">Select a route on the map or in the list to see details.</p></section><div id="transport-results" class="travel-results" aria-label="Matching transport routes"></div><div class="travel-pagination"><button id="previous-page" disabled>Previous</button><span id="page-indicator">—</span><button id="next-page" disabled>Next</button></div></aside></div>
-<p class="note">Guide: <a href="https://oldschool.runescape.wiki/w/Transportation" target="_blank" rel="noopener">OSRS Wiki – Transportation</a>. Coordinates: <a href="https://github.com/Skretzo/shortest-path" target="_blank" rel="noopener">Shortest Path</a> and <a href="https://github.com/runelite/runelite" target="_blank" rel="noopener">RuneLite</a>. Map imagery: Jagex via <a href="https://mejrs.github.io/" target="_blank" rel="noopener">Mejrs</a>. The snapshot may omit new or conditional routes and some requirements; verify exact unlocks, fares, and charges on the linked Wiki pages. Variable destinations are shown in the directory rather than an invented location. <a href="NOTICE.txt">Data notices</a>.</p></section></main>
-<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script><script type="module" src="transport.mjs?v=1"></script></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>OSRS Transportation | KebabServer</title>
+  <link rel="stylesheet" href="../css/styles.css?v=25">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="transport.css?v=2">
+</head>
+<body>
+<main class="shell transport-shell">
+  <nav><a href="../../">KebabServer / Games</a><a href="../">GE Scanner</a><a href="../enchanting/">Amulet Enchanting</a><a href="../decanting/">Potion Decanting</a><a href="../tanning/">Dragonhide Tanning</a><a href="../quests/">Quests</a><a href="./" aria-current="page">Transportation</a></nav>
+  <header class="atlas-header">
+    <h1>OSRS <span class="gold">Transportation</span></h1>
+    <a class="source-link" href="https://oldschool.runescape.wiki/w/Transportation" target="_blank" rel="noopener">Transportation guide ↗</a>
+  </header>
+  <section class="atlas" aria-label="Transportation atlas">
+    <div class="atlas-controls">
+      <label class="travel-search"><span class="sr-only">Search enabled transport layers</span><input id="travel-search" type="search" placeholder="Search a place, item, code or requirement…" autocomplete="off"></label>
+      <div class="membership-control"><span class="filter-label">World</span>
+        <div class="travel-buttons" id="membership" aria-label="Membership">
+          <button type="button" data-access="all" aria-pressed="true">All</button>
+          <button type="button" data-access="free" aria-pressed="false">F2P</button>
+          <button type="button" data-access="members" aria-pressed="false">Members</button>
+        </div>
+      </div>
+      <button type="button" id="toggle-sidebar" class="control-button" aria-expanded="true" aria-controls="travel-sidebar">Hide panel</button>
+    </div>
+    <div class="quick-bar">
+      <span class="filter-label">Quick filters</span>
+      <div id="quick-filters" class="quick-filters" aria-label="Quick transport filters"></div>
+      <div class="travel-buttons quick-actions"><button type="button" id="all-layers">All layers</button><button type="button" id="clear-layers">Clear</button></div>
+    </div>
+    <div id="travel-workspace" class="travel-workspace">
+      <div class="map-area">
+        <div class="map-toolbar">
+          <div class="travel-buttons" id="plane-buttons" aria-label="Map level">
+            <button type="button" data-plane="0" aria-pressed="true">Ground</button><button type="button" data-plane="1" aria-pressed="false">Floor 1</button><button type="button" data-plane="2" aria-pressed="false">Floor 2</button><button type="button" data-plane="3" aria-pressed="false">Floor 3</button>
+          </div>
+          <div class="travel-buttons">
+            <button type="button" id="world-view" title="Return to the surface world overview">World view</button>
+            <button type="button" id="fit-results">Fit results</button>
+            <button type="button" id="zoom-detail" aria-pressed="false" title="Show local transport at every zoom level">All zoom levels</button>
+          </div>
+        </div>
+        <div class="map-frame">
+          <div id="world-map" aria-label="Interactive Gielinor world map"></div>
+          <div class="map-overlay" aria-live="polite">
+            <span id="zoom-label">World overview</span>
+            <span id="focus-label" hidden></span>
+            <button id="clear-focus" hidden type="button">Clear selection</button>
+          </div>
+        </div>
+        <div class="map-footer">
+          <span id="map-status" role="status">Loading map…</span>
+          <span id="map-coordinate"></span>
+          <a id="external-map" href="https://mejrs.github.io/osrs.html" target="_blank" rel="noopener">External map ↗</a>
+        </div>
+      </div>
+      <aside class="travel-sidebar" id="travel-sidebar" aria-label="Transportation controls and details">
+        <div class="sidebar-tabs" role="tablist" aria-label="Sidebar views">
+          <button type="button" role="tab" id="tab-directory" aria-controls="pane-directory" aria-selected="true">Directory</button>
+          <button type="button" role="tab" id="tab-filters" aria-controls="pane-filters" aria-selected="false">Filters</button>
+          <button type="button" role="tab" id="tab-details" aria-controls="pane-details" aria-selected="false">Details</button>
+        </div>
+        <section class="sidebar-pane directory-pane" id="pane-directory" role="tabpanel" aria-labelledby="tab-directory">
+          <div class="result-header">
+            <div><h2 id="directory-title">Transport directory</h2><span id="result-count" role="status">Loading catalogue…</span></div>
+            <button type="button" id="all-results" hidden>All results</button>
+          </div>
+          <div id="transport-results" class="travel-results" aria-label="Matching transport routes"></div>
+          <div class="travel-pagination"><button id="previous-page" type="button" disabled>Previous</button><span id="page-indicator">—</span><button id="next-page" type="button" disabled>Next</button></div>
+        </section>
+        <section class="sidebar-pane filter-pane" id="pane-filters" role="tabpanel" aria-labelledby="tab-filters" hidden>
+          <div class="filter-heading"><h2>Transport layers</h2><button id="reset-layers" type="button">Reset defaults</button></div>
+          <div class="travel-buttons group-buttons" id="group-buttons" aria-label="Layer groups"></div>
+          <div id="category-buttons" class="category-buttons"></div>
+          <p class="note" id="local-status">Enable local layers to load shortcuts and passages. They appear as you zoom closer.</p>
+          <p class="note">F2P and Members show confirmed membership categories. Routes with unverified access appear under All.</p>
+          <div class="profile-heading"><h2>My skill levels</h2><button type="button" id="clear-profile">Clear</button></div>
+          <label class="check-line"><input id="level-filter" type="checkbox"> Hide routes above my entered levels</label>
+          <div id="profile-fields" class="profile-fields"></div>
+          <p id="profile-status" class="note" role="status">Blank levels are ignored. Settings are saved in this browser.</p>
+          <p class="note">Only recorded level requirements are checked. Quests, diary unlocks, items and other conditions may still apply.</p>
+        </section>
+        <section class="sidebar-pane details-pane" id="pane-details" role="tabpanel" aria-labelledby="tab-details" hidden>
+          <div class="filter-heading"><h2>Route details</h2><button id="back-directory" type="button">Directory</button></div>
+          <section id="selected-transport" aria-live="polite" class="selected-transport"><p class="muted">Select a route on the map or in the directory.</p></section>
+          <label class="check-line"><input id="focus-network" type="checkbox" checked> Highlight connected locations</label>
+        </section>
+      </aside>
+    </div>
+    <p class="atlas-note note">Click a cluster to zoom in; click an icon to inspect its transport options. Dashed lines indicate recorded transport connections, not walking or sailing paths. Dungeons and instances sit outside the surface overview. Data: <a href="https://oldschool.runescape.wiki/w/Transportation" target="_blank" rel="noopener">OSRS Wiki</a>, <a href="https://github.com/Skretzo/shortest-path" target="_blank" rel="noopener">Shortest Path</a> and <a href="https://github.com/runelite/runelite" target="_blank" rel="noopener">RuneLite</a>. Map imagery © Jagex via <a href="https://mejrs.github.io/" target="_blank" rel="noopener">Mejrs</a>. Check the Wiki for current requirements and conditional routes. <a href="NOTICE.txt">Data notices</a>.</p>
+  </section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script type="module" src="transport.mjs?v=2"></script>
+</body>
+</html>
