@@ -11,7 +11,7 @@ const accessName={free:'F2P',members:'Members',check:'Access unverified'};
 let categories=[],categoryById=new Map(),records=[],filtered=[],points=[],enabled=new Set(),membership='all',page=0;
 let selected=null,selectedPoint=null,nearby=null,plane=0,localLoaded=false,localPromise=null;
 let map=null,tiles=null,markers=null,lines=null,redrawRequest=0,tileLoaded=false,mapCount=0,hiddenCount=0;
-let sidebarOpen=true,sidebarTab='directory',showAllZoom=false,highlightNetwork=true;
+let sidebarOpen=true,sidebarTab='directory',showAllZoom=false,highlightNetwork=true,worldMode=false;
 let levels={},levelFilter=false,profileSaved=true;
 
 function icon(cat,symbol){
@@ -91,6 +91,8 @@ function restoreProfile(){
 function updateProfileStatus(){
   const n=Object.keys(levels).length;
   $('profile-status').textContent=(n?format(n)+' skill levels entered. ':'Blank levels are ignored. ')+(profileSaved?'Settings saved in this browser.':'Browser storage unavailable; settings are temporary.');
+  $('tab-levels').textContent=levelFilter?'Levels •':'Levels';
+  $('tab-levels').title=levelFilter?'Skill filter is active':'Set your skill levels';
 }
 function saveProfile(){
   try{localStorage.setItem(PROFILE_KEY,JSON.stringify({levels,enabled:levelFilter}));profileSaved=true}catch{profileSaved=false}
@@ -98,7 +100,7 @@ function saveProfile(){
 }
 function showSidebar(tab=sidebarTab,{scroll=false}={}){
   sidebarTab=tab;sidebarOpen=true;$('travel-sidebar').hidden=false;$('travel-workspace').classList.remove('sidebar-closed');$('toggle-sidebar').textContent='Hide panel';$('toggle-sidebar').setAttribute('aria-expanded','true');
-  for(const name of ['directory','filters','details']){
+  for(const name of ['directory','filters','levels','details']){
     const active=name===tab;$('tab-'+name).setAttribute('aria-selected',String(active));$('tab-'+name).tabIndex=active?0:-1;$('pane-'+name).hidden=!active;
   }
   if(scroll&&matchMedia('(max-width:700px)').matches)$('travel-sidebar').scrollIntoView({block:'start',behavior:'smooth'});
@@ -162,9 +164,9 @@ function jump(p){
   selectedPoint=p;setPlane(p[2]);renderSelection();
   if(map){map.closePopup();const z=Math.max(map.getZoom(),0,selected?zoomThreshold(selected.cat):-Infinity);map.setView(latLng(p),z,{animate:false});scheduleDraw()}
 }
-function setPlane(p){if(plane===p){updateButtons();return}plane=p;tileLoaded=false;if(tiles)tiles.redraw();updateButtons();scheduleDraw()}
+function setPlane(p){if(plane===p){updateButtons();return}worldMode=false;plane=p;tileLoaded=false;if(tiles)tiles.redraw();updateButtons();scheduleDraw()}
 const worldBounds=[[2130,720],[4310,4300]];
-function worldView(){setPlane(0);if(map)map.fitBounds(worldBounds,{animate:false,padding:[14,14]})}
+function worldView(){setPlane(0);if(map){map.fitBounds(worldBounds,{animate:false,padding:[14,14]});worldMode=true}}
 function mapLink(){if(!map)return;const c=map.getCenter();$('external-map').href='https://mejrs.github.io/osrs.html?z='+Math.round(map.getZoom())+'&x='+Math.round(c.lng)+'&y='+Math.round(c.lat)+'&p='+plane}
 function scheduleDraw(){if(!map||redrawRequest)return;redrawRequest=requestAnimationFrame(()=>{redrawRequest=0;drawMap()})}
 function mapStatus(){
@@ -238,9 +240,10 @@ function initMap(){
   tiles=new Tile('',{minZoom:-4,minNativeZoom:-4,maxNativeZoom:4,maxZoom:5,noWrap:true,keepBuffer:1,errorTileUrl:'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',attribution:'Map imagery © Jagex · <a href="https://mejrs.github.io/" target="_blank" rel="noopener">Mejrs</a>'}).addTo(map);
   tiles.on('tileload',()=>{tileLoaded=true;mapStatus()});markers=L.layerGroup().addTo(map);lines=L.layerGroup().addTo(map);
   map.on('moveend zoomend',scheduleDraw);
+  map.on('zoomstart dragstart',()=>{worldMode=false});
   map.on('mousemove',e=>{$('map-coordinate').textContent='X '+Math.floor(e.latlng.lng)+' · Y '+Math.floor(e.latlng.lat)+' · floor '+plane});
   worldView();
-  if(window.ResizeObserver)new ResizeObserver(()=>{map.invalidateSize({pan:false});scheduleDraw()}).observe($('world-map'));
+  if(window.ResizeObserver)new ResizeObserver(()=>{const keepWorld=worldMode;map.invalidateSize({pan:true,animate:false});if(keepWorld)worldView();scheduleDraw()}).observe($('world-map'));
   scheduleDraw();
 }
 function fitResults(){
@@ -252,12 +255,12 @@ function fitResults(){
 }
 document.querySelectorAll('[data-access]').forEach(b=>b.onclick=()=>{membership=b.dataset.access;updateButtons();applyFilters()});
 document.querySelectorAll('[data-plane]').forEach(b=>b.onclick=()=>setPlane(Number(b.dataset.plane)));
-const tabNames=['directory','filters','details'];
+const tabNames=['directory','filters','levels','details'];
 for(const name of tabNames){
   $('tab-'+name).onclick=()=>showSidebar(name);
   $('tab-'+name).onkeydown=e=>{
     const index=tabNames.indexOf(name);
-    const next=e.key==='ArrowRight'?(index+1)%3:e.key==='ArrowLeft'?(index+2)%3:e.key==='Home'?0:e.key==='End'?2:-1;
+    const next=e.key==='ArrowRight'?(index+1)%tabNames.length:e.key==='ArrowLeft'?(index+tabNames.length-1)%tabNames.length:e.key==='Home'?0:e.key==='End'?tabNames.length-1:-1;
     if(next>=0){e.preventDefault();showSidebar(tabNames[next]);$('tab-'+tabNames[next]).focus()}
   };
 }
