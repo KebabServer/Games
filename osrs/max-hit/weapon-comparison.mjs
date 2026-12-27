@@ -1,3 +1,4 @@
+import {againstEnemy,hitChance} from './accuracy.mjs';
 import {CATALOG,AMMO} from './weapon-catalog.mjs?v=2';
 import {DEFAULTS,calculate,spellById,boostedLevel} from './max-hit-model.mjs?v=2';
 export {CATALOG};
@@ -91,13 +92,16 @@ export function requirementText(w){
  const entries=Object.entries(w.req).filter(([,v])=>Number.isFinite(v));
  return entries.length?entries.map(([key,v])=>key[0].toUpperCase()+key.slice(1)+' '+v).join(' · '):'—';
 }
+const enemyDefaults={enemy:'crab',enemyDef:1,enemyMagic:1,enemyBonus:0};
 export const COMPARE_DEFAULTS={
- melee:{...DEFAULTS.melee,attack:1,defence:1,style:'best',chance:100,offhand:0,size:1,dragons:false,wilderness:false},
- ranged:{...DEFAULTS.ranged,chance:100,offhand:0,ammoTier:'best',strength:1,meleeGear:0,meleeBoost:'none',defence:1,wilderness:false,crystal:false,dragons:false},
- magic:{...DEFAULTS.magic,chance:100,offhand:0,defence:1,attack:1,wilderness:false,spell:'fire-blast'}
+ melee:{...DEFAULTS.melee,attack:1,defence:1,style:'best',attackBoost:0,...enemyDefaults,offhand:0,size:1,dragons:false,wilderness:false},
+ ranged:{...DEFAULTS.ranged,...enemyDefaults,offhand:0,ammoTier:'best',strength:1,meleeGear:0,meleeBoost:'none',defence:1,wilderness:false,crystal:false,dragons:false},
+ magic:{...DEFAULTS.magic,...enemyDefaults,offhand:0,defence:1,attack:1,wilderness:false,spell:'fire-blast'}
 };
 export function compareWeapon(w,mode,s){
- const n=w.name.toLowerCase(),notes=[],chance=Math.max(0,Math.min(100,s.chance??100))/100;
+ s=againstEnemy(mode,s);
+ const n=w.name.toLowerCase(),notes=[];
+ let chance;
  let ticks=w.ticks,baseResult=null,ammo=null,parts=[],avg=0,max=null,style='',bonus=0;
  const conditional=(msg)=>notes.push(msg);
  const unavailable=(msg)=>({w,ticks,max:null,dps:null,parts:[],bonus,style,ammo,notes:[...notes,msg],eligible:weaponEligible(w,mode,s),baseResult:null});
@@ -105,6 +109,7 @@ export function compareWeapon(w,mode,s){
  const gear=(s.bonus||0)+(w.two?0:s.offhand||0);
  if(mode==='melee'){
   style=styleFor(w,s.style);
+  chance=hitChance(w,mode,s,style);
   ticks=n==='obligator'&&style==='aggressive'?3:w.ticks;
   bonus=gear+w.s;
   const effect=n.includes("osmumten's fang")?'fang':s.dragons&&n.includes('dragon hunter lance')?'dhl':s.wilderness&&/chainmace/.test(n)?'chainmace':'none';
@@ -112,7 +117,7 @@ export function compareWeapon(w,mode,s){
   baseResult=calculate(mode,cfg);max=baseResult.max;parts=[max];avg=average(max);
   if(effect==='fang'){
    const raw=calculate(mode,{...cfg,effect:'none'}).max;
-   avg=average(max,Math.floor(raw*.15));conditional('Fang damage range; accuracy advantage not included at a shared hit chance.');
+   avg=average(max,Math.floor(raw*.15));conditional('Fang damage range; accuracy advantage not included in this estimate.');
   }
   if(/scythe of vitur/.test(n)){parts=[max,...(s.size>=2?[Math.floor(max/2)]:[]),...(s.size>=3?[Math.floor(max/4)]:[])];avg=parts.reduce((a,x)=>a+average(x),0);conditional('Scythe hit count based on target size.')}
   if(/dual macuahuitl|sulphur blades|glacial temotli|earthbound tecpatl|torag's hammers/.test(n)){parts=[Math.floor(max/2),Math.ceil(max/2)];avg=parts.reduce((a,x)=>a+average(x),0);if(n.includes('dual macuahuitl'))conditional('Second hit requires first hit to land; estimated accordingly.');if(n.includes('dual macuahuitl'))avg=average(parts[0])+chance*average(parts[1]);}
@@ -172,8 +177,9 @@ export function compareWeapon(w,mode,s){
   }
  }
  if(parts.length>1)max=parts.reduce((a,b)=>a+b,0);
+ chance??=hitChance(w,mode,s,style);
  const dps=avg*chance/(ticks*.6);
- return {w,ticks,max,dps,parts,bonus,style,ammo,notes,eligible:weaponEligible(w,mode,s),baseResult};
+ return {w,ticks,max,dps,chance,parts,bonus,style,ammo,notes,eligible:weaponEligible(w,mode,s),baseResult};
 }
 export function compareAll(mode,s,filters={}){
  return CATALOG.filter(w=>w.modes.includes(mode))

@@ -114,8 +114,8 @@
 @media(max-width:640px){.compare-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.compare-fields .hit-field.wide{grid-column:1/-1}.setup-actions{justify-content:flex-start}.compare-summary{gap:5px}.compare-summary>div{padding:8px 7px}.compare-summary strong{font-size:19px}.compare-summary small,.compare-summary .muted{font-size:10px}.weapon-search{flex-basis:100%}.weapon-table-wrap{max-height:65vh}.weapon-details{grid-template-columns:1fr}.comparison-filters{gap:9px}.filter-buttons button{font-size:11px}}
 
 .equipment{margin:12px 0}
-#slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr));gap:8px}
-#slots button{text-align:left;padding:9px 12px}
+#slots{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+#slots button{overflow-wrap:anywhere;text-align:left;padding:9px 12px}
 #slots small,#picker small{display:block;color:var(--gold);font-size:11px}
 #slots button:disabled{opacity:.6;cursor:default}
 #picker{width:min(490px,94vw);max-height:90dvh;padding:16px;background:var(--panel);color:var(--text);border:1px solid #485461;border-radius:12px}
@@ -128,3 +128,6 @@
 #picker button[aria-pressed=true]{border-color:var(--gold);background:#352f21}
 #picker .gain{color:#74dea1}
 #picker .loss{color:#ff9797}
+
+@media(max-width:850px){#slots{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:480px){#slots{grid-template-columns:repeat(2,minmax(0,1fr))}}

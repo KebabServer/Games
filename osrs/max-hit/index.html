@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
 <title>Max Hit &amp; DPS Calculator | KebabServer</title>
-<link rel="stylesheet" href="../css/styles.css?v=25"><link rel="stylesheet" href="max-hit.css?v=3">
-<script type="module" src="max-hit-ui.mjs?v=3"></script>
+<link rel="stylesheet" href="../css/styles.css?v=25"><link rel="stylesheet" href="max-hit.css?v=4">
+<script type="module" src="max-hit-ui.mjs?v=4"></script>
 </head>
 <body><main class="shell hit-shell">
 <nav><a href="../../">KebabServer / Games</a><a href="../">GE Scanner</a><a href="../enchanting/">Amulet Enchanting</a><a href="../decanting/">Potion Decanting</a><a href="../tanning/">Dragonhide Tanning</a><a href="../quests/">Quests</a><a href="../transportation/">Transportation</a><a href="../combat/">Combat Calculator</a><a href="./" aria-current="page">Max Hit Calculator</a></nav>
@@ -23,7 +23,7 @@
 </section>
 <section class="panel equipment" aria-labelledby="equipment-title">
 <div class="hit-panel-heading"><h2 id="equipment-title">Equipment</h2><strong id="loadout-result" class="gold" aria-live="polite"></strong></div>
-<p class="note">Select a slot to compare swaps by DPS gain. Hit chance stays fixed. Weapons use the best allowed ammo if your selection is incompatible.</p>
+<p class="note">Select a slot to compare swaps by DPS gain. Hit chance updates with your gear and enemy. Weapons use the best allowed ammo if your selection is incompatible.</p>
 <div id="slots"></div>
 <p class="note">Availability and level filters below apply to slot lists. Manual bonuses add to gear. Set and special effect controls can override equipment.</p>
 <dialog id="picker" aria-labelledby="picker-title">
@@ -45,7 +45,7 @@
 <div><small>Highest max hit</small><strong id="best-max">—</strong><span id="best-max-name" class="muted">—</span></div>
 <div><small>Fastest attack</small><strong id="best-speed">—</strong><span id="best-speed-name" class="muted">—</span></div>
 </div>
-<p class="note table-explanation" id="dps-note">DPS assumes the selected hit chance and uninterrupted normal attacks. Max hit is the total damage per attack; multiple hits are shown below it.</p>
+<p class="note table-explanation" id="dps-note">DPS uses the selected enemy and uninterrupted normal attacks. Max hit is the total damage per attack; multiple hits are shown below it.</p>
 <div class="table-wrap weapon-table-wrap">
 <table class="weapon-table">
 <thead><tr>
@@ -63,6 +63,6 @@
 </section>
 <footer class="note source-note">
 Damage formulas: <a href="https://oldschool.runescape.wiki/w/Maximum_melee_hit" target="_blank" rel="noopener">Melee</a> · <a href="https://oldschool.runescape.wiki/w/Maximum_ranged_hit" target="_blank" rel="noopener">Ranged</a> · <a href="https://oldschool.runescape.wiki/w/Maximum_magic_hit" target="_blank" rel="noopener">Magic</a> · <a href="https://oldschool.runescape.wiki/w/Damage_per_second/Melee" target="_blank" rel="noopener">DPS</a> · <a href="https://oldschool.runescape.wiki/w/Attack_speed" target="_blank" rel="noopener">Attack speed</a>.
-Equipment statistics from <a href="https://github.com/weirdgloop/osrs-dps-calc/blob/main/cdn/json/equipment.json" target="_blank" rel="noopener">OSRS Wiki DPS calculator data</a> (Wiki contributors, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>); equipment requirements and membership from <a href="https://github.com/RSPSApp/osrsreboxed-db" target="_blank" rel="noopener">osrsreboxed-db</a>. Uses a static data snapshot; cosmetic/equivalent variants and inactive/broken items are consolidated or excluded. Equipment skill checks do not include quests. Special attacks, enemy defence, poison, most enemy-specific passives and attack downtime are not simulated.
+Enemy stats from <a href="https://github.com/weirdgloop/osrs-dps-calc/blob/main/cdn/json/monsters.json">OSRS Wiki monster data</a>. Equipment statistics from <a href="https://github.com/weirdgloop/osrs-dps-calc/blob/main/cdn/json/equipment.json" target="_blank" rel="noopener">OSRS Wiki DPS calculator data</a> (Wiki contributors, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>); equipment requirements and membership from <a href="https://github.com/RSPSApp/osrsreboxed-db" target="_blank" rel="noopener">osrsreboxed-db</a>. Uses a static data snapshot; cosmetic/equivalent variants and inactive/broken items are consolidated or excluded. Equipment skill checks do not include quests. Special attacks, poison, most enemy-specific passives and attack downtime are not simulated.
 </footer>
 </main></body></html>

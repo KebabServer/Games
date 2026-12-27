@@ -9,7 +9,7 @@ function damage(mode,setup){
 }
 for(const mode of Object.keys(COMPARE_DEFAULTS)){
   test(mode+' ranks every slot by the actual change after swapping',()=>{
-    const setup={...COMPARE_DEFAULTS[mode],level:99,chance:65,items:{neck:1725}};
+    const setup={...COMPARE_DEFAULTS[mode],level:99,enemy:"ogress",items:{neck:1725}};
     const current=damage(mode,setup);
     for(const slot of Object.keys(slots)){
       const list=rankSlot(mode,setup,slot);
@@ -49,4 +49,40 @@ test('F2P and usable filters apply to armour',()=>{
  const rows=rankSlot('melee',COMPARE_DEFAULTS.melee,'body',{world:'f2p',usable:true});
  assert.ok(rows.some(r=>r.item.name==='Bronze platebody'));
  assert.ok(rows.every(r=>!r.item.members && (r.item.req.defence??1)<=1));
+});
+
+function result(mode,options={}){
+  const setup={...COMPARE_DEFAULTS[mode],...options};
+  const {items}=equipped(mode,setup);
+  return compareWeapon(items.weapon,mode,withGear(mode,setup,items));
+}
+test('Gemstone Crab is the default and stale manual chance is ignored',()=>{
+  for(const mode of Object.keys(COMPARE_DEFAULTS)){
+    assert.equal(COMPARE_DEFAULTS[mode].enemy,'crab');
+    const crab=result(mode,{chance:0});
+    assert.ok(crab.chance>0 && crab.chance<1);
+    assert.ok(crab.chance>result(mode,{enemy:'ogress'}).chance);
+  }
+  const rune=result('melee',{attack:50,items:{weapon:1333}});
+  assert.equal(rune.chance,1-642/(2*(58*109+1)));
+});
+test('accuracy gear improves DPS without changing the max hit',()=>{
+  const setup={...COMPARE_DEFAULTS.melee,enemy:'ogress',attack:45,level:60,items:{weapon:1333}};
+  const base=result('melee',setup);
+  const ring=result('melee',{...setup,items:{weapon:1333,ring:6735}});
+  assert.equal(ring.max,base.max);
+  assert.ok(ring.chance>base.chance);
+  assert.ok(rankSlot('melee',setup,'ring').find(r=>r.item.id===6735).delta>0);
+});
+test('custom defences affect hit chance and magic uses enemy Magic',()=>{
+  const a={enemy:'custom',enemyDef:1,enemyMagic:1,enemyBonus:0};
+  assert.ok(result('ranged',a).chance>result('ranged',{...a,enemyDef:90}).chance);
+  assert.ok(result('magic',a).chance>result('magic',{...a,enemyMagic:90}).chance);
+  assert.equal(result('magic',a).chance,result('magic',{...a,enemyDef:90}).chance);
+  assert.ok(result('melee',a).chance>result('melee',{...a,enemyBonus:50}).chance);
+});
+test('only matching elements gain damage from preset weaknesses',()=>{
+  const hit=(enemy,spell)=>result('magic',{enemy,spell}).max;
+  assert.ok(hit('moss','fire-blast')>hit('crab','fire-blast'));
+  assert.equal(hit('moss','water-blast'),hit('crab','water-blast'));
 });

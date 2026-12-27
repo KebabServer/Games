@@ -1,5 +1,6 @@
+import {attackBonuses} from './attack-bonuses.mjs';
 import {equipment} from './gear-catalog.mjs';
-import {CATALOG, ammoChoices, compareWeapon, weaponEligible} from './weapon-comparison.mjs?v=3';
+import {CATALOG, ammoChoices, compareWeapon, weaponEligible} from './weapon-comparison.mjs?v=4';
 
 export const slots = {
   weapon:'Weapon', shield:'Offhand', ammo:'Ammo', head:'Head', cape:'Cape',
@@ -33,6 +34,8 @@ export function withGear(mode, setup, items) {
   const {head,body,legs,hands,shield} = items;
   const s = {...setup,bonus:setup.bonus+sum(key),offhand:setup.offhand+shield[key],
     meleeGear:(setup.meleeGear||0)+sum('s'),meleeShield:shield.s,ammoId:setup.items?.ammo};
+  s.gearAtk = [0,1,2,3,4].map(k=>other.reduce((sum,[,i])=>sum+(attackBonuses[i.id]?.[k]??0),0));
+  s.shieldAtk = attackBonuses[shield.id];
   const armour = [head,body,legs];
   const elite = body.name==='Elite void top' && legs.name==='Elite void robe';
   const helm = {melee:'melee',ranged:'ranger',magic:'mage'}[mode];
