@@ -1,6 +1,9 @@
-import {attackBonuses} from './attack-bonuses.mjs';
+import {applyPotion} from './setup-controls.mjs';
+import {ammoRequirements} from './item-stats.mjs';
+import {spellById} from './max-hit-model.mjs?v=6';
+import {attackBonuses} from './attack-bonuses.mjs?v=6';
 import {equipment} from './gear-catalog.mjs';
-import {CATALOG, ammoChoices, compareWeapon, weaponEligible} from './weapon-comparison.mjs?v=5';
+import {CATALOG, ammoChoices, compareWeapon, weaponEligible} from './weapon-comparison.mjs?v=6';
 
 export const slots = {
   weapon:'Weapon', shield:'Offhand', ammo:'Ammo', head:'Head', cape:'Cape',
@@ -17,7 +20,7 @@ export function equipped(mode, setup) {
   const weapon = weapons.find(w=>w.id===ids.weapon) || weapons.find(w=>w.id===defaults[mode]);
   const ammo = mode==='ranged' ? ammoChoices(weapon,setup.ammoTier) : [];
   const choices = {...gear,weapon:weapons};
-  if (ammo?.length) choices.ammo = ammo.map(a=>({...a,req:{},s:0,r:0,m:0}));
+  if (ammo?.length) choices.ammo = ammo.map(a=>({...a,req:ammoRequirements[a.id]??{},s:0,r:0,m:0}));
   const items = {weapon};
   for (const slot of Object.keys(gear)) {
     items[slot] = choices[slot].find(i=>i.id===ids[slot]) ||
@@ -28,6 +31,7 @@ export function equipped(mode, setup) {
 
 // Keep manual adjustments separate so repeated swaps never accumulate bonuses.
 export function withGear(mode, setup, items) {
+  setup=applyPotion(mode,setup);
   const key = {melee:'s',ranged:'r',magic:'m'}[mode];
   const other = Object.entries(items).filter(([slot])=>slot!=='weapon' && slot!=='shield');
   const sum = stat => other.reduce((total,[,item])=>total+item[stat],0);
@@ -45,6 +49,9 @@ export function withGear(mode, setup, items) {
     else s.set = elite && mode==='ranged' ? 'elite' : 'void';
   }
   if (mode==='magic') {
+    const element=spellById(s.spell).element;
+    s.amulet ||= !!element && (items.neck.name.toLowerCase()==='amulet of '+(element==='wind'?'air':element)||items.neck.name==='Elemental amulet');
+    s.tome = element && shield.name.toLowerCase()==='tome of '+element?'pvm':s.tome;
     s.chaos ||= hands.name==='Chaos gauntlets';
     s.virtus = Math.max(s.virtus,armour.filter(i=>/virtus /i.test(i.name)).length);
   }
@@ -52,10 +59,13 @@ export function withGear(mode, setup, items) {
   return s;
 }
 
+export function evaluateLoadout(mode,setup){
+  const {items}=equipped(mode,setup);
+  return compareWeapon(items.weapon,mode,withGear(mode,setup,items));
+}
 export function rankSlot(mode, setup, slot, filters={}) {
   const {items,choices,requiresAmmo} = equipped(mode,setup);
-  const evaluate = next=>compareWeapon(next.weapon,mode,withGear(mode,setup,next));
-  const current = evaluate(items);
+  const current = evaluateLoadout(mode,setup);
   if (slot==='shield' && items.weapon.two) return [];
   const candidates = choices[slot].filter(i=>
     (filters.restricted || !i.restricted) &&
@@ -63,9 +73,9 @@ export function rankSlot(mode, setup, slot, filters={}) {
     (!filters.usable || weaponEligible(i,mode,setup)));
   if (slot!=='weapon' && !(slot==='ammo' && requiresAmmo)) candidates.push(empty);
   return candidates.map(item=>{
-    const result = slot==='ammo' ? compareWeapon(items.weapon,mode,{...withGear(mode,setup,items),ammoId:item.id}) : evaluate({...items,[slot]:item});
+    const result = evaluateLoadout(mode,{...setup,items:{...setup.items,[slot]:item.id}});
     const dps = result.dps;
     const delta = current.dps==null || dps==null ? null : dps-current.dps;
-    return {item,dps,delta,bonus:result.bonus};
+    return {item,dps,delta,bonus:result.bonus,result};
   }).sort((a,b)=>(b.dps??-1)-(a.dps??-1) || b.bonus-a.bonus || a.item.name.localeCompare(b.item.name));
 }

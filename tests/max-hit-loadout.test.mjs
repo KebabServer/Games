@@ -120,3 +120,50 @@ test('two-handed weapons suppress offhand defence against custom enemies',()=>{
   assert.equal(hit.defenceBonus,0);
   assert.equal(hit.chance,1-(hit.defence+2)/(2*(hit.attack+1)));
 });
+
+import {cleanSetup,rankControl,applyPotion} from '../osrs/max-hit/setup-controls.mjs';
+import {evaluateLoadout} from '../osrs/max-hit/loadout.mjs';
+import {itemStats} from '../osrs/max-hit/item-stats.mjs';
+
+test('new and migrated setups derive bonuses from equipment only',()=>{
+  const s=cleanSetup('melee',{level:70,attack:65,defence:60,bonus:100,offhand:40,set:'void',target:'slayer',multiplier:500,items:{weapon:1333,shield:12954}});
+  assert.equal(s.potion,'none');
+  assert.equal(s.prayer,'none');
+  assert.equal(s.bonus,0);
+  assert.equal(s.offhand,0);
+  assert.equal(s.set,'none');
+  assert.equal(s.target,'none');
+  assert.equal(s.multiplier,100);
+  const geared=withGear('melee',s,equipped('melee',s).items);
+  assert.equal(geared.offhand,6);
+  assert.equal(geared.bonus,0);
+});
+test('potion choice distinguishes Attack, Strength and Defence boosts',()=>{
+  const base=cleanSetup('melee',{level:80,attack:70,defence:60,items:{weapon:1333}});
+  const strength=applyPotion('melee',{...base,potion:'super'});
+  assert.equal(strength.attackBoost,0);
+  assert.equal(strength.defenceBoost,0);
+  const combat=applyPotion('melee',{...base,potion:'super-combat'});
+  assert.equal(combat.attackBoost,15);
+  assert.equal(combat.defenceBoost,14);
+  assert.equal(combat.boost,'super');
+  assert.ok(evaluateLoadout('melee',{...base,potion:'super-combat'}).dps>evaluateLoadout('melee',{...base,potion:'super'}).dps);
+  assert.equal(applyPotion('melee',{...base,defence:65,potion:'zamorak'}).defenceBoost,-8);
+});
+test('Potion and prayer ranking predictions equal actual DPS',()=>{
+  for(const mode of ['melee','ranged','magic']){
+   const base=cleanSetup(mode,{level:90,attack:90,defence:90,strength:90});
+   const evaluate=s=>evaluateLoadout(mode,s);
+   for(const key of ['potion','prayer'])for(const row of rankControl(mode,base,key,evaluate)){
+    assert.equal(row.dps,evaluate({...base,[key]:row.id}).dps);
+    assert.ok(row.delta===null||Number.isFinite(row.delta));
+   }
+  }
+});
+test('hover stats include known strength, attack and defence bonuses',()=>{
+  const s=cleanSetup('melee',{items:{weapon:1333,shield:12954}});
+  const {items}=equipped('melee',s);
+  assert.deepEqual(itemStats(items.weapon).slice(0,5),[7,45,-2,0,0]);
+  assert.deepEqual(itemStats(items.shield).slice(5,10),[25,24,23,-2,-3]);
+  assert.equal(itemStats(items.shield)[10],6);
+});

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
 <title>Max Hit &amp; DPS Calculator | KebabServer</title>
-<link rel="stylesheet" href="../css/styles.css?v=25"><link rel="stylesheet" href="max-hit.css?v=5">
-<script type="module" src="max-hit-ui.mjs?v=5"></script>
+<link rel="stylesheet" href="../css/styles.css?v=25"><link rel="stylesheet" href="max-hit.css?v=6">
+<script type="module" src="max-hit-ui.mjs?v=6"></script>
 </head>
 <body><main class="shell hit-shell">
 <nav><a href="../../">KebabServer / Games</a><a href="../">GE Scanner</a><a href="../enchanting/">Amulet Enchanting</a><a href="../decanting/">Potion Decanting</a><a href="../tanning/">Dragonhide Tanning</a><a href="../quests/">Quests</a><a href="../transportation/">Transportation</a><a href="../combat/">Combat Calculator</a><a href="./" aria-current="page">Max Hit Calculator</a></nav>
@@ -16,8 +16,10 @@
 </div>
 <section class="panel setup-panel" aria-labelledby="setup-title">
 <div class="hit-panel-heading"><h2 id="setup-title">Melee setup</h2><div class="setup-actions"><button id="import-levels" type="button">Import combat levels</button><button id="mage-preset" type="button" hidden>60 Magic · F2P Fire Blast</button><button id="reset" type="button">Reset tab</button></div></div>
-<div id="fields" class="compare-fields"></div>
-<details id="more-settings" class="more-settings"><summary>Additional equipment &amp; target modifiers</summary><div id="extra-fields" class="compare-fields"></div></details>
+<div class="setup-grid">
+<div class="setup-basics"><div id="fields" class="compare-fields"></div><div id="styles"></div></div>
+<div id="potions" class="control-list"></div><div id="prayers" class="control-list"></div>
+</div>
 <p id="validation" role="status" class="hit-warning" hidden>Enter a valid value in the highlighted field.</p>
 <p id="storage-status" class="note">Each style is saved separately in this browser.</p>
 </section>
@@ -25,40 +27,17 @@
 <div class="hit-panel-heading"><h2 id="equipment-title">Equipment</h2><strong id="loadout-result" class="gold" aria-live="polite"></strong></div>
 <div id="matchup" aria-label="Combat stats"></div>
 <p class="note">Choose an item to equip it. Each list shows total DPS and the change from your current gear. Incompatible ammo switches to the best allowed option.</p>
+<div class="comparison-filters">
+<div class="filter-group"><span>Availability</span><div class="filter-buttons" role="group" aria-label="Availability"><button data-world="all" aria-pressed="true">All</button><button data-world="f2p" aria-pressed="false">F2P</button><button data-world="members" aria-pressed="false">Members</button></div></div>
+<div class="filter-group"><span>Equipment filters</span><div class="filter-buttons" role="group" aria-label="Equipment filters"><button id="usable-only" aria-pressed="false">My levels only</button><button id="restricted" aria-pressed="false">Activity weapons</button></div></div>
+</div>
 <div id="slots"></div>
-<p class="note">Availability and level filters below apply to these lists. Manual bonuses add to gear.</p>
+<p id="dps-note" class="note"></p>
 
 </section>
-<section class="panel compare-panel" aria-labelledby="comparison-title">
-<div class="hit-panel-heading"><div><h2 id="comparison-title">Weapon comparison</h2><p id="table-count" class="muted" role="status"></p></div><div class="table-source"><a id="wiki-link" href="https://oldschool.runescape.wiki/w/Maximum_melee_hit" target="_blank" rel="noopener">Wiki formula ↗</a></div></div>
-<div class="comparison-filters">
-<label class="weapon-search">Search weapons<input type="search" id="weapon-search" placeholder="e.g. rune scimitar" autocomplete="off"></label>
-<div class="filter-group"><span>Availability</span><div class="filter-buttons" role="group" aria-label="Availability"><button data-world="all" aria-pressed="true">All</button><button data-world="f2p" aria-pressed="false">F2P</button><button data-world="members" aria-pressed="false">Members</button></div></div>
-<div class="filter-group"><span>Weapon filters</span><div class="filter-buttons" role="group" aria-label="Weapon filters"><button id="show-lower" aria-pressed="false">Show below rune</button><button id="usable-only" aria-pressed="false">My levels only</button><button id="restricted" aria-pressed="false">Activity weapons</button></div></div>
-</div>
-<div class="compare-summary" aria-live="polite">
-<div><small>Best estimated DPS</small><strong id="best-dps">—</strong><span id="best-dps-name" class="muted">—</span></div>
-<div><small>Highest max hit</small><strong id="best-max">—</strong><span id="best-max-name" class="muted">—</span></div>
-<div><small>Fastest attack</small><strong id="best-speed">—</strong><span id="best-speed-name" class="muted">—</span></div>
-</div>
-<p class="note table-explanation" id="dps-note">DPS uses the selected enemy and uninterrupted normal attacks. Max hit is the total damage per attack; multiple hits are shown below it.</p>
-<div class="table-wrap weapon-table-wrap">
-<table class="weapon-table">
-<thead><tr>
-<th scope="col" data-sort="name"><button type="button" data-sort-key="name">Weapon <span></span></button></th>
-<th scope="col" data-sort="req"><button type="button" data-sort-key="req">Requirements <span></span></button></th>
-<th scope="col" data-sort="bonus"><button type="button" data-sort-key="bonus" id="bonus-sort">Damage bonus <span></span></button></th>
-<th scope="col" data-sort="ticks"><button type="button" data-sort-key="ticks">Attack ticks <span></span></button></th>
-<th scope="col" data-sort="max"><button type="button" data-sort-key="max">Max hit <span></span></button></th>
-<th scope="col" data-sort="dps" aria-sort="descending"><button type="button" data-sort-key="dps">Est. DPS <span>↓</span></button></th>
-<th scope="col">Details</th>
-</tr></thead><tbody id="weapon-rows"></tbody>
-</table></div>
-<div id="empty-results" class="empty-results" hidden>No weapons match these filters. Try showing below-rune weapons or clearing the search.</div>
-<p id="table-footnote" class="note">Rune-tier filtering hides named lower material tiers and weapons with a main combat requirement below 40. Some F2P ranged and magic weapons are below that threshold. Activity weapons are hidden separately.</p>
-</section>
+
 <footer class="note source-note">
 Damage formulas: <a href="https://oldschool.runescape.wiki/w/Maximum_melee_hit" target="_blank" rel="noopener">Melee</a> · <a href="https://oldschool.runescape.wiki/w/Maximum_ranged_hit" target="_blank" rel="noopener">Ranged</a> · <a href="https://oldschool.runescape.wiki/w/Maximum_magic_hit" target="_blank" rel="noopener">Magic</a> · <a href="https://oldschool.runescape.wiki/w/Damage_per_second/Melee" target="_blank" rel="noopener">DPS</a> · <a href="https://oldschool.runescape.wiki/w/Attack_speed" target="_blank" rel="noopener">Attack speed</a>.
-Enemy stats from <a href="https://github.com/weirdgloop/osrs-dps-calc/blob/main/cdn/json/monsters.json">OSRS Wiki monster data</a>. Equipment statistics from <a href="https://github.com/weirdgloop/osrs-dps-calc/blob/main/cdn/json/equipment.json" target="_blank" rel="noopener">OSRS Wiki DPS calculator data</a> (Wiki contributors, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>); equipment requirements and membership from <a href="https://github.com/RSPSApp/osrsreboxed-db" target="_blank" rel="noopener">osrsreboxed-db</a>. Uses a static data snapshot; cosmetic/equivalent variants and inactive/broken items are consolidated or excluded. Equipment skill checks do not include quests. Special attacks, poison, most enemy-specific passives and attack downtime are not simulated.
+Enemy stats from <a href="https://github.com/weirdgloop/osrs-dps-calc/blob/main/cdn/json/monsters.json">OSRS Wiki monster data</a>. Equipment statistics from <a href="https://github.com/weirdgloop/osrs-dps-calc/blob/main/cdn/json/equipment.json" target="_blank" rel="noopener">OSRS Wiki DPS calculator data</a> (Wiki contributors, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>); equipment requirements and membership from <a href="https://github.com/RSPSApp/osrsreboxed-db" target="_blank" rel="noopener">osrsreboxed-db</a>. Uses a static data snapshot; cosmetic/equivalent variants and inactive/broken items are consolidated or excluded. Equipment skill checks do not include quests. Prices from <a href="https://prices.runescape.wiki/">OSRS Wiki real-time prices</a>, using the latest observed trade per item. Special attacks, poison, most enemy-specific passives and attack downtime are not simulated.
 </footer>
-</main></body></html>
+<div id="item-tooltip" role="tooltip" hidden></div></main></body></html>

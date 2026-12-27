@@ -1,5 +1,5 @@
-import {defenceBonuses} from './defence-bonuses.mjs';
-import {boostedLevel,spellById} from './max-hit-model.mjs?v=2';
+import {defenceBonuses} from './defence-bonuses.mjs?v=6';
+import {boostedLevel,spellById} from './max-hit-model.mjs?v=6';
 
 // OSRS Wiki contributors (CC BY-SA 3.0), weirdgloop/osrs-dps-calc cdn/json/monsters.json.
 // Defence bonuses follow the weapon catalogue order: stab, slash, crush, ranged, magic.
@@ -69,8 +69,8 @@ export function incomingRolls(items,s,style){
   },0);
   const stance=style==='controlled'?1:['defensive','longrange'].includes(style)?3:0;
   const prayer=({chivalry:20,piety:25,rigour:25,augury:25,deadeye:5,vigour:5})[s.prayer]??0;
-  const defence=(scale(s.defence,100+prayer)+stance+8)*Math.max(0,64+defenceBonus);
+  const defence=(scale(Math.max(0,s.defence+(s.defenceBoost||0)),100+prayer)+stance+8)*Math.max(0,64+defenceBonus);
   const attack=(enemy.attack+9)*(64+enemy.attackBonus);
   return {type:enemy.style,level:enemy.attack,bonus:enemy.attackBonus,attack,defence,
-    defenceLevel:s.defence,defenceBonus,chance:rollChance(attack,defence)};
+    defenceLevel:Math.max(0,s.defence+(s.defenceBoost||0)),defenceBonus,chance:rollChance(attack,defence)};
 }

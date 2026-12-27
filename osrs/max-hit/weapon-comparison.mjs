@@ -1,6 +1,6 @@
-import {againstEnemy,hitChance} from './accuracy.mjs?v=5';
+import {againstEnemy,hitChance} from './accuracy.mjs?v=6';
 import {CATALOG,AMMO} from './weapon-catalog.mjs?v=2';
-import {DEFAULTS,calculate,spellById,boostedLevel} from './max-hit-model.mjs?v=2';
+import {DEFAULTS,calculate,spellById,boostedLevel} from './max-hit-model.mjs?v=6';
 export {CATALOG};
 const arrows=[882,884,886,888,890,892,21326,11212];
 const bolts=[877,9139,9140,9141,9142,9143,9144,21905];

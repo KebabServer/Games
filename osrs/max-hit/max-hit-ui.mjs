@@ -1,148 +1,71 @@
-import {enemies,enemyFor,againstEnemy,attackRolls,incomingRolls} from './accuracy.mjs?v=5';
-import {slots,equipped,withGear,rankSlot} from './loadout.mjs?v=5';
-import {MODES,BOOSTS,PRAYERS,STYLES,SETS,TARGETS,SPELLS,sanitize} from './max-hit-model.mjs?v=2';
-import {COMPARE_DEFAULTS,compareAll,compareWeapon,requirementText,CATALOG} from './weapon-comparison.mjs?v=5';
+import {choicesFor,cleanSetup,rankControl,prayerLevels} from './setup-controls.mjs';
+import {itemStats,statNames} from './item-stats.mjs';
+import {priceFor,refreshPrices} from './item-prices.mjs';
+import {enemies,enemyFor,againstEnemy,attackRolls,incomingRolls} from './accuracy.mjs?v=6';
+import {slots,equipped,withGear,rankSlot,evaluateLoadout} from './loadout.mjs?v=6';
+import {MODES,SPELLS,sanitize} from './max-hit-model.mjs?v=6';
+import {COMPARE_DEFAULTS,compareWeapon,requirementText,weaponEligible} from './weapon-comparison.mjs?v=6';
 const $=id=>document.getElementById(id);
 const make=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
 const storageKey='osrs-weapon-comparison-v2',names={melee:'Melee',ranged:'Ranged',magic:'Magic'};
-let mode='melee',setups=Object.fromEntries(MODES.map(m=>[m,{...COMPARE_DEFAULTS[m]}]));
-const defaultFilters=()=>({world:'all',lower:false,usable:false,restricted:false,query:'',sort:'dps',dir:-1});
-let filters=Object.fromEntries(MODES.map(m=>[m,defaultFilters()])),openId=null;
+let mode='melee',setups=Object.fromEntries(MODES.map(m=>[m,cleanSetup(m)]));
+const defaultFilters=()=>({world:'all',usable:false,restricted:false});
+let filters=Object.fromEntries(MODES.map(m=>[m,defaultFilters()]));
 try{
  const saved=JSON.parse(localStorage.getItem(storageKey)||'null');
  if(saved){
   if(MODES.includes(saved.mode))mode=saved.mode;
-  for(const m of MODES){setups[m]={...COMPARE_DEFAULTS[m],...saved.setups?.[m]};delete setups[m].chance;filters[m]={...defaultFilters(),...saved.filters?.[m],query:''};}
+  for(const m of MODES){setups[m]=cleanSetup(m,saved.setups?.[m]);filters[m]={...defaultFilters(),...saved.filters?.[m]};}
  }else{
   const prev=JSON.parse(localStorage.getItem('osrs-max-hit-calculator-v1')||'null');
-  if(prev){if(MODES.includes(prev.mode))mode=prev.mode;for(const m of MODES){const old=sanitize(m,prev.setups?.[m]);setups[m]={...COMPARE_DEFAULTS[m],...old,bonus:0,style:m==='melee'?'best':old.style,spell:m==='magic'&&SPELLS.find(x=>x.id===old.spell)?.group==='Powered staves'?'fire-blast':old.spell};}}
+  if(prev){if(MODES.includes(prev.mode))mode=prev.mode;for(const m of MODES){const old=sanitize(m,prev.setups?.[m]);setups[m]=cleanSetup(m,old);}}
  }
 }catch{}
 function save(){try{localStorage.setItem(storageKey,JSON.stringify({mode,setups,filters}));$('storage-status').textContent='Each style and its filters are saved in this browser.'}catch{$('storage-status').textContent='Browser storage unavailable. Settings are temporary.'}}
 const num=(key,label,min,max,help='',step=1)=>({key,label,min,max,step,help,type:'number'});
 const sel=(key,label,options,help='',wide=false)=>({key,label,options,help,wide,type:'select'});
-const chk=(key,label)=>({key,label,type:'check'});
 function fieldsFor(m,s){
  const stat=m==='melee'?'Strength':m==='ranged'?'Ranged':'Magic';
- const main=[num('level',stat+' level',1,99),num('defence','Defence level',1,99)];
- if(m==='melee')main.push(num('attack','Attack level',1,99,'Used for accuracy and weapon requirements.'));
- main.push(sel('boost','Potion / boost',BOOSTS[m]));
- if(s.boost==='custom')main.push(num('customBoost','Custom level change',-99,50));
- main.push(sel('prayer','Prayer',PRAYERS[m]));
- main.push(num('bonus',m==='magic'?'Extra gear damage (%)':m==='ranged'?'Extra ranged strength':'Extra strength bonus',m==='magic'?0:-64,m==='magic'?100:400,'Extra bonus beyond selected equipment.',m==='magic'?.1:1));
- const enemy=enemyFor(s);
- main.push(sel('enemy','Enemy',Object.entries(enemies).map(([id,e])=>[id,e.name]),
-  s.enemy==='custom'?'Set the stats for this combat style.':('Defence '+enemy.def+' · Magic '+enemy.magic+(m==='magic'&&enemy.element?' · '+enemy.element+' weakness '+enemy.severity+'%':''))));
+ const main=[num('level',stat,1,99),num('attack','Attack',1,99),num('defence','Defence',1,99)];
+ if(m==='ranged')main.push(num('strength','Strength',1,99));
+ main.push(sel('enemy','Enemy',Object.entries(enemies).map(([id,e])=>[id,e.name])));
+ if(m==='magic')main.push(sel('spell','Spell',SPELLS.filter(x=>x.group!=='Powered staves').map(x=>[x.id,x.name+' · Lv '+x.level,x.group])));
+ if(m==='magic'&&s.spell==='custom')main.push(num('customBase','Spell base hit',1,200));
  if(s.enemy==='custom')main.push(
   sel('enemyStyle','Enemy attack style',['Stab','Slash','Crush'].map(v=>[v,v])),
-  num('enemyAttack','Enemy Attack level',0,1000),num('enemyAttackBonus','Enemy attack bonus',-64,1000),
-  m==='magic'?num('enemyMagic','Enemy Magic level',0,1000):num('enemyDef','Enemy Defence level',0,1000),num('enemyBonus','Enemy defence bonus',-64,1000,'Against the selected combat style.'));
- if(m==='melee')main.push(sel('style','Combat style',[['best','Best strength style'],...STYLES.melee],'Falls back to a weapon’s available style.'));
- if(m==='ranged')main.push(sel('style','Combat style',STYLES.ranged),sel('ammoTier','Ammo limit',[['best','Best compatible'],['rune','Rune or lower'],['adamant','Adamant or lower']],'Normal ammo; no enchanted bolt procs.'));
- if(m==='magic')main.push(sel('spell','Spell for non-powered staves',SPELLS.filter(x=>x.group!=='Powered staves').map(x=>[x.id,x.name+' · Lv '+x.level,x.group]),'Powered staves use their own spell.',true));
- const extra=[num('offhand',m==='magic'?'Offhand magic damage (%)':m==='melee'?'Offhand strength':'Offhand ranged strength',m==='magic'?0:-64,m==='magic'?100:100,'Extra bonus for one-handed weapons.',m==='magic'?.1:1),sel('target','Target / Slayer bonus',TARGETS[m],'Target bonuses must be applicable.',true),chk('wilderness','Wilderness NPC weapon bonuses')];
- if(m!=='magic')extra.push(sel('set','Armour set',SETS[m]),chk('dragons','Dragon target (hunter weapons)'));
- if(m==='melee')extra.push(sel('size','Scythe target size',[[1,'1×1'],[2,'2×2'],[3,'3×3 or larger']]));
- if(m==='ranged')extra.push(chk('crystal','Full crystal armour (Crystal bow/Bowfa)'),num('strength','Strength level (Atlatl / Hunter’s spear)',1,99),num('meleeGear','Extra melee strength (Atlatl / spear)',-64,400),sel('meleeBoost','Strength potion (Atlatl / spear)',BOOSTS.melee.filter(x=>x[0]!=='custom')));
- if(m==='magic'){
-  extra.push(num('attack','Attack level',1,99,'For staff requirements.'),num('weakness','Matching elemental weakness (%)',0,200),chk('void','Elite Void mage (+5%)'),chk('chaos','Chaos gauntlets (+3 bolt base)'),chk('amulet','Matching elemental amulet'),chk('charge','Charge + matching cape'),sel('virtus','Virtus pieces',[[0,'None'],[1,'1'],[2,'2'],[3,'3']]),sel('tome','Matching charged tome',[['none','None'],['pvm','PvM'],['pvp','PvP']]),chk('toa','Shadow inside ToA (4× gear)'),sel('mark','Mark of Darkness',[[0,'Inactive'],[25,'Active']]),num('demonEff','Demonbane effectiveness (%)',0,200));
-  if(s.spell==='custom')extra.push(num('customBase','Custom base max hit',1,200));
- }
- if(m==='melee')extra.push(num('attackBoost','Attack level boost',0,50,'Add any Attack boost separately from Strength.'));
- const customOnly=['size','wilderness','dragons','weakness','toa'];
- if(!['hill','moss','fire','abyssal'].includes(s.enemy))customOnly.push('target');
- if(s.enemy!=='custom'){
-  const target=extra.find(f=>f.key==='target');
-  target.options=target.options.filter(([id])=>id==='none'||id==='slayer');
- }
- return [main,s.enemy==='custom'?extra:extra.filter(f=>!customOnly.includes(f.key))];
+  num('enemyAttack','Enemy Attack',0,1000),num('enemyAttackBonus','Enemy attack bonus',-64,1000),
+  m==='magic'?num('enemyMagic','Enemy Magic',0,1000):num('enemyDef','Enemy Defence',0,1000),
+  num('enemyBonus','Enemy defence bonus',-64,1000),
+  sel('size','Enemy size',[[1,'1×1'],[2,'2×2'],[3,'3×3 or larger']]));
+ return main;
 }
 function drawFields(){
- const s=setups[mode],containers=[$('fields'),$('extra-fields')],groups=fieldsFor(mode,s);
- for(let i=0;i<groups.length;i++){
-  const container=containers[i];container.replaceChildren();
-  for(const field of groups[i]){
-   const wrap=make('div',null,'hit-field'+(field.wide?' wide':'')+(field.type==='check'?' check':''));
-   const label=make('label',field.label),input=make(field.type==='select'?'select':'input');input.id='field-'+field.key;label.htmlFor=input.id;input.dataset.key=field.key;
-   if(field.type==='check'){input.type='checkbox';input.checked=!!s[field.key];label.prepend(input);wrap.append(label)}
-   else{
-    if(field.type==='select'){
-     const optgroups=new Map();
-     for(const [value,name,group] of field.options){
-      const o=make('option',name);o.value=String(value);
-      if(field.key==='spell'){if(!optgroups.has(group)){const og=make('optgroup');og.label=group;optgroups.set(group,og);input.append(og)}optgroups.get(group).append(o)}
-      else input.append(o);
-     }
-    }else{input.type='number';input.inputMode=field.step===1?'numeric':'decimal';input.min=String(field.min);input.max=String(field.max);input.step=String(field.step);input.required=true;}
-    input.value=String(s[field.key]??COMPARE_DEFAULTS[mode][field.key]??'');wrap.append(label,input);
+ const s=setups[mode],container=$('fields');
+ container.replaceChildren();
+ for(const field of fieldsFor(mode,s)){
+  const wrap=make('div',null,'hit-field '+(field.type==='number'?'compact-number':'compact-select'));
+  const label=make('label',field.label),input=make(field.type==='select'?'select':'input');input.id='field-'+field.key;label.htmlFor=input.id;input.dataset.key=field.key;
+  if(field.type==='select'){
+   const optgroups=new Map();
+   for(const [value,name,group] of field.options){
+    const o=make('option',name);o.value=String(value);
+    if(group){if(!optgroups.has(group)){const og=make('optgroup');og.label=group;optgroups.set(group,og);input.append(og)}optgroups.get(group).append(o)}
+    else input.append(o);
    }
-   if(field.help){const hint=make('small',field.help);hint.id=input.id+'-help';input.setAttribute('aria-describedby',hint.id);wrap.append(hint)}
-   input.addEventListener(field.type==='number'?'input':'change',()=>{
-    if(!readFields())return;
-    if(['boost','spell','enemy'].includes(field.key)){drawFields();$('field-'+field.key)?.focus()}
-    save();render();
-   });
-   container.append(wrap);
-  }
+  }else{input.type='number';input.inputMode='numeric';input.min=String(field.min);input.max=String(field.max);input.step=String(field.step);input.required=true;}
+  input.value=String(s[field.key]??COMPARE_DEFAULTS[mode][field.key]??1);wrap.append(label,input);
+  input.addEventListener(field.type==='number'?'input':'change',()=>{
+   let value=input.value;
+   if(field.type==='number'){const ok=value.trim()!==''&&input.validity.valid;input.setAttribute('aria-invalid',String(!ok));$('validation').hidden=ok;if(!ok)return;value=Number(value);}
+   if(field.key==='size')value=Number(value);
+   setups[mode]={...setups[mode],[field.key]:value};
+   if(['spell','enemy'].includes(field.key)){drawFields();$('field-'+field.key)?.focus()}
+   save();render();
+  });
+  container.append(wrap);
  }
-}
-function readFields(){
- const s={...setups[mode]};let valid=true;
- for(const input of document.querySelectorAll('#fields [data-key],#extra-fields [data-key]')){
-  let value=input.type==='checkbox'?input.checked:input.value;
-  if(input.type==='number'){value=Number(value);const ok=input.value.trim()!==''&&Number.isFinite(value)&&input.validity.valid;input.setAttribute('aria-invalid',String(!ok));if(!ok)valid=false;}
-  if(['virtus','mark','size'].includes(input.dataset.key))value=Number(value);
-  s[input.dataset.key]=value;
- }
- $('validation').hidden=valid;if(!valid)return false;setups[mode]=s;return true;
 }
 const fmt=(n,d=1)=>n.toLocaleString('en-US',{maximumFractionDigits:d});
-const nameOf=r=>r.w.name;
-function updateSummary(list){
- const ranked=[...list].filter(x=>x.dps!=null),best=ranked.sort((a,b)=>b.dps-a.dps)[0],max=[...ranked].sort((a,b)=>b.max-a.max)[0],speed=[...ranked].sort((a,b)=>a.ticks-b.ticks)[0];
- for(const [key,r,v] of [['dps',best,best&&best.dps.toFixed(2)],['max',max,max&&fmt(max.max)],['speed',speed,speed&&speed.ticks+' ticks']]){
-  $('best-'+key).textContent=r?v:'—';$('best-'+key+'-name').textContent=r?nameOf(r):'—';
- }
-}
-function sorted(list,f){
- const vals={name:r=>r.w.name,req:r=>Math.max(0,...Object.values(r.w.req).filter(Number.isFinite)),ticks:r=>r.ticks,bonus:r=>r.bonus,max:r=>r.max,dps:r=>r.dps};
- const get=vals[f.sort]||vals.dps;
- return list.sort((a,b)=>{const av=get(a),bv=get(b);if(av==null||bv==null)return av==null?(bv==null?a.w.name.localeCompare(b.w.name):1):-1;let cmp=typeof av==='string'?av.localeCompare(bv):av-bv;return cmp*f.dir||a.w.name.localeCompare(b.w.name)});
-}
-function detail(r){
- const row=make('tr',null,'detail-row'),cell=make('td');cell.colSpan=7;const grid=make('div',null,'weapon-details'),left=make('div'),right=make('div');
- left.append(make('h3','Damage breakdown'));
- if(r.baseResult?.rows){const dl=make('dl');for(const [k,v] of r.baseResult.rows){const d=make('div');d.append(make('dt',k),make('dd',v));dl.append(d)}left.append(dl);}
- else left.append(make('p','No supported damage formula for this selection.'));
- right.append(make('h3','Attack details'),make('p',r.ticks+' ticks · '+fmt(r.ticks*.6)+' seconds · '+(r.style||'weapon attack')));
- if(r.ammo?.name&&r.ammo.name!=='—')right.append(make('p','Ammunition: '+r.ammo.name+' (+'+r.ammo.str+' strength)'));
- if(r.parts.length)right.append(make('p','Maximum damage per attack: '+r.parts.join(' + ')+' = '+r.max));
- if(r.dps!=null){
-  right.append(make('p','Estimated average damage/second at '+(r.chance*100).toFixed(2)+'% hit chance: '+r.dps.toFixed(2)));
-  let level=null,bonus=null;const s=withGear(mode,setups[mode],equipped(mode,setups[mode]).items),step=mode==='magic'?.1:1;
-  for(let l=s.level+1;l<=99;l++){const n=compareWeapon(r.w,mode,{...s,level:l});if(n.max>r.max){level=l;break}}
-  for(let i=1;i<=200;i++){const value=Math.round((s.bonus+i*step)*10)/10;if(value>(mode==='magic'?100:400))break;const n=compareWeapon(r.w,mode,{...s,bonus:value});if(n.max>r.max){bonus=value;break}}
-  right.append(make('p','Next hit: '+(level!=null?'level '+level:'no level increase through 99')+' · '+(bonus!=null?'other gear bonus '+fmt(bonus)+(mode==='magic'?'%':''):'no nearby gear breakpoint')));
- }
- for(const n of [...r.notes,...(r.baseResult?.notes||[])])right.append(make('p',n));
- grid.append(left,right);cell.append(grid);row.append(cell);return row;
-}
-function buildRow(r){
- const w=r.w,row=make('tr'),name=make('td'),nameLine=make('span',null,'weapon-name'),link=make('a',w.name);
- link.href='https://oldschool.runescape.wiki/w/'+encodeURIComponent(w.name.replaceAll(' ','_'));link.target='_blank';link.rel='noopener';nameLine.append(link,make('span',w.members?'P2P':'F2P','weapon-tag'+(w.members?' member':'')));name.append(nameLine);
- const tags=[w.type,w.two?'2-handed':null,r.ammo?.name&&r.ammo.name!=='—'?r.ammo.name:null,r.notes.length?'See details':null].filter(Boolean).join(' · ');
- name.append(make('small',tags,'weapon-sub'));
- const req=make('td',requirementText(w),'weapon-stat');if(!r.eligible)req.append(make('small','Above your entered levels','weapon-lock'));
- const bonus=make('td',fmt(r.bonus)+(mode==='magic'?'%':''),'weapon-stat');
- if(mode==='ranged'&&r.ammo?.str)bonus.append(make('small','+'+r.ammo.str+' ammo','weapon-sub'));
- const speed=make('td',String(r.ticks),'weapon-stat weapon-tick');speed.append(make('small',fmt(r.ticks*.6)+'s','weapon-sub'));
- const max=make('td',r.max==null?'—':fmt(r.max),'weapon-stat weapon-max');
- if(r.parts.length>1)max.append(make('small',r.parts.join(' + '),'weapon-sub'));
- const dps=make('td',r.dps==null?'—':r.dps.toFixed(2),'weapon-stat weapon-dps');
- const buttonCell=make('td'),btn=make('button',openId===w.id?'Hide':'Details','row-detail');btn.type='button';btn.setAttribute('aria-expanded',String(openId===w.id));btn.setAttribute('aria-label',(openId===w.id?'Hide':'Show')+' details for '+w.name);
- btn.onclick=()=>{openId=openId===w.id?null:w.id;render(false);};buttonCell.append(btn);
- row.append(name,req,bonus,speed,max,dps,buttonCell);return row;
-}
 const signed=n=>n>0?'+'+n:String(n);
 function combatSide(title,outgoing,incoming){
  const card=make('section',null,'combat-side');
@@ -161,6 +84,129 @@ function combatSide(title,outgoing,incoming){
  return card;
 }
 
+const tone=(delta,invert=false)=>delta==null||delta===0?'muted':(invert?-delta:delta)>0?'gain':'loss';
+const deltaText=(delta,precision=3)=>delta==null?'—':(delta>0?'+':'')+delta.toFixed(precision);
+const evaluate=setup=>evaluateLoadout(mode,setup);
+function swapButton(name,dps,delta,selected,action){
+ const btn=make('button',null,'swap'+(selected?' current-swap':''));
+ btn.type='button';
+ btn.setAttribute('aria-pressed',String(selected));
+ btn.append(make('span',name,'swap-name'),make('span',dps==null?'Unavailable':dps.toFixed(3)+' DPS','swap-dps'),
+  make('span',selected?'Equipped':deltaText(delta),selected?'current-tag':tone(delta)));
+ btn.onclick=action;
+ return btn;
+}
+function drawControls(){
+ const setup=setups[mode],current=evaluate(setup);
+ function choose(key,id){
+  setups[mode]={...setups[mode],[key]:id};
+  save();render();
+  document.querySelector('[data-control="'+key+'"][aria-pressed="true"]')?.focus({preventScroll:true});
+ }
+ for(const [key,containerId,title] of [['potion','potions','Potion / boost'],['prayer','prayers','Prayer']]){
+  const el=$(containerId);
+  const rows=rankControl(mode,setup,key,evaluate);
+  const selected=rows.find(r=>r.id===setup[key]);
+  const list=make('div',null,'control-options');
+  el.replaceChildren(make('h3',title));
+  for(const entry of [selected,...rows.filter(r=>r!==selected)].filter(Boolean)){
+   const active=entry===selected;
+   const btn=swapButton(entry.name,entry.dps,entry.delta,active,()=>choose(key,entry.id));
+   btn.dataset.control=key;
+   if(active)btn.lastChild.textContent='Active';
+   if(key==='prayer'&&prayerLevels[entry.id]){
+    btn.title='Requires Prayer '+prayerLevels[entry.id];
+    btn.setAttribute('aria-label',entry.name+' · Requires Prayer '+prayerLevels[entry.id]+' · '+(entry.dps?.toFixed(3)??'Unavailable')+' DPS');
+   }
+   if(active)el.append(btn);else list.append(btn);
+  }
+  el.append(list);
+ }
+ const styles=$('styles');
+ const heading=make('h3','Combat style');
+ const group=make('div',null,'style-buttons');
+ group.setAttribute('role','group');group.setAttribute('aria-label','Combat style');
+ const available=choicesFor(mode,'style');
+ for(const [id,name] of available){
+  const btn=make('button',name);
+  btn.type='button';btn.dataset.control='style';
+  btn.setAttribute('aria-pressed',String(setup.style==='best'?id==='best':current.style===id));
+  btn.onclick=()=>choose('style',id);
+  if(id!=='best'&&id!=='cast'&&current.w.styles.length&&!current.w.styles.includes(id)){
+   btn.disabled=true;btn.title='Unavailable for '+current.w.name;
+  }
+  group.append(btn);
+ }
+ styles.replaceChildren(heading,group);
+ if(current.style&&current.style!==setup.style)styles.append(make('p','Using '+current.style+' with '+current.w.name,'note'));
+}
+
+const tooltip=$('item-tooltip');
+let activeTooltip=null;
+function hideTooltip(){
+ if(activeTooltip?.anchor)activeTooltip.anchor.removeAttribute('aria-describedby');
+ activeTooltip=null;tooltip.hidden=true;
+}
+function positionTooltip(anchor){
+ const r=anchor.getBoundingClientRect(),box=tooltip.getBoundingClientRect();
+ const left=r.right+8+box.width<=window.innerWidth?r.right+8:r.left-8-box.width>=0?r.left-8:Math.max(8,Math.min(r.left,window.innerWidth-box.width-8));
+ const top=Math.max(8,Math.min(r.top,window.innerHeight-box.height-8));
+ tooltip.style.left=left+'px';tooltip.style.top=top+'px';
+}
+function priceText(item){
+ const p=priceFor(item.id);
+ if(!p.value)return p.label;
+ const date=Number.isFinite(p.time)?' · '+new Date(p.time*1000).toLocaleString():'';
+ return fmt(p.value,0)+' GP ('+p.side.toLowerCase()+')'+date;
+}
+function showTooltip(anchor,row,selected,slot,current,items){
+ hideTooltip();
+ const {item,result}=row;
+ const label=make('strong',item.name,'tooltip-title');
+ const price=make('div',priceText(item),'tooltip-price');
+ const requirements=make('div',(item.id?(item.members?'Members · ':'F2P · '):'')+'Requirements: '+requirementText(item),'tooltip-requirements');
+ if(!weaponEligible(item,mode,setups[mode]))requirements.classList.add('loss');
+ const compared=make('p','Compared with '+selected.name,'note');
+ const table=make('table',null,'tooltip-stats');
+ const head=make('thead'),header=make('tr');
+ for(const value of ['Stat','Item','Change'])header.append(make('th',value));
+ head.append(header);table.append(head);
+ const body=make('tbody');table.append(body);
+ function stat(name,val,delta,precision=0,invert=false){
+  const tr=make('tr');
+  tr.append(make('td',name),make('td',val==null?'—':fmt(val,precision)),make('td',delta==null?'—':deltaText(delta,precision),tone(delta,invert)));
+  body.append(tr);
+ }
+ const values=itemStats(item),previous=itemStats(selected);
+ for(let i=0;i<statNames.length;i++)stat(statNames[i],values[i],Math.round((values[i]-previous[i])*10)/10,i===12?1:0);
+ if(slot==='weapon')stat('Attack ticks',result.ticks,result.ticks-current.ticks,0,true);
+ const outcome=make('div',null,'tooltip-outcome');
+ function metric(name,value,delta,precision,invert=false){
+  const line=make('div');
+  line.append(make('span',name),make('strong',value==null?'—':fmt(value,precision)),make('span',deltaText(delta,precision),tone(delta,invert)));
+  outcome.append(line);
+ }
+ metric('Loadout DPS',row.dps,row.delta,3);
+ metric('Max hit',result.max,result.max==null||current.max==null?null:result.max-current.max,0);
+ metric('Hit chance (%)',result.chance==null?null:result.chance*100,result.chance==null||current.chance==null?null:(result.chance-current.chance)*100,2);
+ const nextSetup={...setups[mode],items:{...setups[mode].items,[slot]:item.id}};
+ const nextItems=equipped(mode,nextSetup).items;
+ const oldIncoming=incomingRolls(items,withGear(mode,setups[mode],items),current.style);
+ const newIncoming=incomingRolls(nextItems,withGear(mode,nextSetup,nextItems),result.style);
+ metric('Enemy hit chance (%)',newIncoming.chance*100,(newIncoming.chance-oldIncoming.chance)*100,2,true);
+ tooltip.replaceChildren(label,price,requirements,compared,table,outcome);
+ for(const note of result.notes.slice(0,2))tooltip.append(make('p',note,'note'));
+ activeTooltip={anchor};anchor.setAttribute('aria-describedby','item-tooltip');tooltip.hidden=false;
+ positionTooltip(anchor);
+ refreshPrices().then(()=>{if(activeTooltip?.anchor===anchor){price.textContent=priceText(item);positionTooltip(anchor)}});
+}
+function attachTooltip(btn,row,selected,slot,current,items){
+ const show=()=>showTooltip(btn,row,selected,slot,current,items);
+ btn.addEventListener('pointerenter',show);btn.addEventListener('focus',show);
+ btn.addEventListener('pointerleave',()=>{if(document.activeElement!==btn)hideTooltip()});
+ btn.addEventListener('blur',hideTooltip);
+}
+
 const slotQueries=Object.fromEntries(MODES.map(m=>[m,{}]));
 function slotList(slot,label,items){
  const card=make('section',null,'slot-list');
@@ -174,6 +220,14 @@ function slotList(slot,label,items){
  }
  const selected=items[slot];
  const rows=rankSlot(mode,setups[mode],slot,filters[mode]);
+ const current=evaluate(setups[mode]);
+ const pinned={item:selected,result:current,dps:current.dps,delta:current.dps==null?null:0};
+ const alternatives=rows.filter(row=>row.item.id!==selected.id);
+ function itemButton(row,active){
+  const btn=swapButton(row.item.name+(row.item.two?' · 2H':''),row.dps,row.delta,active,()=>equip(row.item.id));
+  attachTooltip(btn,row,selected,slot,current,items);
+  return btn;
+ }
  const search=make('input'),options=make('div',null,'slot-options');
  search.type='search';search.placeholder='Search '+label.toLowerCase();
  search.setAttribute('aria-label',search.placeholder);
@@ -192,26 +246,16 @@ function slotList(slot,label,items){
   clear.onclick=()=>equip(0);
   heading.append(clear);
  }
- card.append(make('div',selected.name,'equipped-name'),search,options);
+ card.append(itemButton(pinned,true),search,options);
  function show(){
   const query=search.value.trim().toLowerCase();
-  const list=query?rows.filter(r=>r.item.name.toLowerCase().includes(query)):rows;
+  const list=query?alternatives.filter(r=>r.item.name.toLowerCase().includes(query)):alternatives;
   options.replaceChildren();options.scrollTop=0;
-  if(!list.length)options.append(make('p','No matches','note'));
+  if(!list.length)options.append(make('p','No other matching items','note'));
   let offset=0;
   function more(){
    const page=list.slice(offset,offset+20);
-   for(const {item,dps,delta} of page){
-    const btn=make('button',null,'swap');
-    btn.type='button';
-    btn.setAttribute('aria-pressed',String(item.id===selected.id));
-    const change=delta==null?'—':(delta>0?'+':'')+delta.toFixed(3);
-    const total=dps==null?'Unavailable':dps.toFixed(3)+' DPS';
-    btn.append(make('span',item.name+(item.two?' · 2H':''),'swap-name'),make('span',total),
-     make('span',change,delta>0?'gain':delta<0?'loss':'muted'));
-    btn.onclick=()=>equip(item.id);
-    options.append(btn);
-   }
+   for(const row of page)options.append(itemButton(row,false));
    offset+=page.length;
    if(offset<list.length){
     const next=make('button','Show more ('+(list.length-offset)+')','more-swaps');
@@ -235,40 +279,34 @@ function drawEquipment(s,items){
  $('matchup').replaceChildren(combatSide('Player',outgoing,incoming),combatSide(enemyFor(s).name,incoming,outgoing));
  $('slots').replaceChildren(...Object.entries(slots).map(([slot,label])=>slotList(slot,label,items)));
 }
-function render(updateEquipment=true){
+function render(){
+ hideTooltip();
  const {items}=equipped(mode,setups[mode]);
  const s=withGear(mode,setups[mode],items);
- if(updateEquipment)drawEquipment(s,items);
- const f=filters[mode];$('setup-title').textContent=names[mode]+' setup';$('mage-preset').hidden=mode!=='magic';
- $('wiki-link').href='https://oldschool.runescape.wiki/w/Maximum_'+mode+'_hit';
- $('dps-note').textContent='Estimated DPS against '+enemyFor(s).name+' assumes uninterrupted attacks. Melee uses each weapon’s highest attack bonus to estimate its attack type. Some weapon passives are excluded.';
- const list=sorted(compareAll(mode,s,f),f),tbody=$('weapon-rows'),fragment=document.createDocumentFragment();
- for(const r of list){fragment.append(buildRow(r));if(openId===r.w.id)fragment.append(detail(r))}
- tbody.replaceChildren(fragment);
- $('table-count').textContent=list.length+' weapon'+(list.length===1?'':'s')+' shown · '+CATALOG.filter(w=>w.modes.includes(mode)).length+' catalogue entries';
- $('empty-results').hidden=list.length>0;
- $('bonus-sort').firstChild.textContent=mode==='magic'?'Total magic damage ':mode==='ranged'?'Total range strength ':'Total strength ';
- updateSummary(list);
- for(const th of document.querySelectorAll('[data-sort]')){const active=th.dataset.sort===f.sort;th.setAttribute('aria-sort',active?(f.dir===1?'ascending':'descending'):'none');th.querySelector('span').textContent=active?(f.dir===1?'↑':'↓'):''}
+ $('setup-title').textContent=names[mode]+' setup';$('mage-preset').hidden=mode!=='magic';
+ $('dps-note').textContent='Estimated DPS against '+enemyFor(s).name+' assumes uninterrupted attacks. Melee attack type is estimated from the weapon’s highest attack bonus. Some special effects are excluded.';
+ drawControls();
+ drawEquipment(s,items);
 }
 function switchMode(next){
- mode=next;openId=null;$('validation').hidden=true;
+ mode=next;$('validation').hidden=true;
  for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
  for(const b of document.querySelectorAll('[data-world]'))b.setAttribute('aria-pressed',String(b.dataset.world===filters[mode].world));
- for(const [id,key] of [['show-lower','lower'],['usable-only','usable'],['restricted','restricted']])$(id).setAttribute('aria-pressed',String(!!filters[mode][key]));
- $('weapon-search').value=filters[mode].query||'';drawFields();save();render();
+ for(const [id,key] of [['usable-only','usable'],['restricted','restricted']])$(id).setAttribute('aria-pressed',String(!!filters[mode][key]));
+ drawFields();save();render();
 }
 for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>switchMode(b.dataset.mode);
 for(const b of document.querySelectorAll('[data-world]'))b.onclick=()=>{filters[mode].world=b.dataset.world;switchMode(mode)};
-for(const [id,key] of [['show-lower','lower'],['usable-only','usable'],['restricted','restricted']])$(id).onclick=()=>{filters[mode][key]=!filters[mode][key];switchMode(mode)};
-$('weapon-search').addEventListener('input',e=>{filters[mode].query=e.target.value.trim();openId=null;render(false)});
-for(const b of document.querySelectorAll('[data-sort-key]'))b.onclick=()=>{const f=filters[mode],key=b.dataset.sortKey;f.dir=f.sort===key?-f.dir: ['name','req','ticks'].includes(key)?1:-1;f.sort=key;save();render(false)};
-$('reset').onclick=()=>{slotQueries[mode]={};setups[mode]={...COMPARE_DEFAULTS[mode]};filters[mode]=defaultFilters();switchMode(mode)};
-$('mage-preset').onclick=()=>{slotQueries.magic={};setups.magic={...COMPARE_DEFAULTS.magic};filters.magic={...defaultFilters(),world:'f2p',lower:true};switchMode('magic')};
+for(const [id,key] of [['usable-only','usable'],['restricted','restricted']])$(id).onclick=()=>{filters[mode][key]=!filters[mode][key];switchMode(mode)};
+$('reset').onclick=()=>{slotQueries[mode]={};setups[mode]=cleanSetup(mode);filters[mode]=defaultFilters();switchMode(mode)};
+$('mage-preset').onclick=()=>{slotQueries.magic={};setups.magic=cleanSetup('magic');filters.magic={...defaultFilters(),world:'f2p'};switchMode('magic')};
 $('import-levels').onclick=()=>{
  try{const saved=JSON.parse(localStorage.getItem('osrs-combat-calculator-v1')||'null')?.levels;if(!saved){$('storage-status').textContent='No saved Combat Calculator levels found.';return}
  for(const m of MODES){const key=m==='melee'?'strength':m;const s=setups[m];for(const k of ['attack','strength','ranged','magic','defence'])if(Number.isInteger(saved[k])&&saved[k]>=1&&saved[k]<=99)s[k]=saved[k];if(Number.isInteger(saved[key]))s.level=saved[key]}
  switchMode(mode);$('storage-status').textContent='Imported saved combat levels into all three styles.';
  }catch{$('storage-status').textContent='Could not read the saved Combat Calculator levels.'}
 };
+window.addEventListener('scroll',hideTooltip,true);
+window.addEventListener('resize',hideTooltip);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hideTooltip()});
 switchMode(mode);
