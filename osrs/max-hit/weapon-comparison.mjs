@@ -48,12 +48,17 @@ function materialRank(id){
  const d=darts.indexOf(id);if(d>=0)return d;
  return 0;
 }
-export function compatibleAmmo(w,mode='best'){
- const ids=ammoIDs(w);if(ids===null)return null;if(!ids.length)return {name:'—',str:0};
+export function ammoChoices(w,mode='best'){
+ const ids=ammoIDs(w);if(ids===null)return null;if(!ids.length)return [];
  const eligible=ids.filter(id=>AMMO[id]&&(!(!w.members&&AMMO[id].members))&&materialRank(id)<=(ammoFamilyCap[mode]??Infinity));
  // Preserve a valid ammo when a fixed-ammo weapon has no tier alternative.
- const chosen=(eligible.length?eligible:ids.filter(id=>AMMO[id]&&(w.members||!AMMO[id].members))).sort((a,b)=>AMMO[b].str-AMMO[a].str)[0];
- return chosen?AMMO[chosen]:null;
+ return (eligible.length?eligible:ids.filter(id=>AMMO[id]&&(w.members||!AMMO[id].members))).sort((a,b)=>AMMO[b].str-AMMO[a].str).map(id=>({id,...AMMO[id]}));
+}
+export function compatibleAmmo(w,mode='best',selected){
+ const choices=ammoChoices(w,mode);
+ if(!choices)return null;
+ if(!choices.length)return {name:'—',str:0};
+ return AMMO[choices.find(a=>a.id===selected)?.id??choices[0].id];
 }
 const names={'trident of the seas':'trident-seas','trident of the swamp':'trident-swamp','sanguinesti staff':'sang','tumeken\'s shadow':'shadow','warped sceptre':'warped','eye of ayak':'eye','thammaron\'s sceptre':'thammaron','accursed sceptre':'accursed',"zorya's tome":"zorya",'bone staff':'bone'};
 function poweredId(w){
@@ -115,7 +120,7 @@ export function compareWeapon(w,mode,s){
  }else if(mode==='ranged'){
   style=s.style==='rapid'&&(!w.styles.length||w.styles.includes('rapid'))?'rapid':s.style==='accurate'?'accurate':s.style==='longrange'?'longrange':'accurate';
   ticks=Math.max(1,w.ticks-(style==='rapid'?1:0));
-  ammo=compatibleAmmo(w,s.ammoTier);
+  ammo=compatibleAmmo(w,s.ammoTier,s.ammoId);
   if(ammo===null)return unavailable('Special ammo or damage formula not available.');
   bonus=gear+w.r+ammo.str;
   const hybrid=/eclipse atlatl|hunter's spear/.test(n);
@@ -123,7 +128,7 @@ export function compareWeapon(w,mode,s){
   let cfg={...s,style,bonus:Math.max(-64,Math.min(500,bonus)),effect};
   if(hybrid){
    const b=boostedLevel('melee',{level:s.strength,boost:s.meleeBoost||'none',customBoost:0});
-   cfg={...cfg,level:s.strength,boost:'custom',customBoost:b.boost,bonus:Math.max(-64,Math.min(500,(s.meleeGear||0)+w.s))};bonus=cfg.bonus;
+   cfg={...cfg,level:s.strength,boost:'custom',customBoost:b.boost,bonus:Math.max(-64,Math.min(500,(s.meleeGear||0)+(w.two?0:s.meleeShield||0)+w.s))};bonus=cfg.bonus;
    // Atlatl/spear use melee Strength and gear, but Ranged prayer and style. Slayer and Salve use melee target multipliers.
    baseResult=calculate(mode,{...cfg,target:s.target==='slayer'?'none':s.target});
    if(s.target==='slayer')baseResult={...baseResult,max:Math.floor(baseResult.max*7/6)};

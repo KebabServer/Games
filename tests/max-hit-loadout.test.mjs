@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {slots,rankSlot,equipped,withGear} from '../osrs/max-hit/loadout.mjs';
+import {compareWeapon,COMPARE_DEFAULTS} from '../osrs/max-hit/weapon-comparison.mjs';
+
+function damage(mode,setup){
+  const {items}=equipped(mode,setup);
+  return compareWeapon(items.weapon,mode,withGear(mode,setup,items)).dps;
+}
+for(const mode of Object.keys(COMPARE_DEFAULTS)){
+  test(mode+' ranks every slot by the actual change after swapping',()=>{
+    const setup={...COMPARE_DEFAULTS[mode],level:99,chance:65,items:{neck:1725}};
+    const current=damage(mode,setup);
+    for(const slot of Object.keys(slots)){
+      const list=rankSlot(mode,setup,slot);
+      if(slot==='shield' && equipped(mode,setup).items.weapon.two){
+        assert.equal(list.length,0);
+        continue;
+      }
+      assert.ok(list.length);
+      let previous=Infinity;
+      for(const {item,dps,delta} of list){
+        assert.ok((dps??-1)<=previous);
+        previous=dps??-1;
+        const actual=damage(mode,{...setup,items:{...setup.items,[slot]:item.id}});
+        assert.equal(dps,actual,item.name);
+        assert.equal(delta,actual==null?null:actual-current);
+      }
+    }
+  });
+}
+test('shield and manual bonuses remain separate',()=>{
+  const setup={...COMPARE_DEFAULTS.melee,level:99,bonus:3,items:{weapon:1333,shield:12954}};
+  const s=withGear('melee',setup,equipped('melee',setup).items);
+  assert.equal(s.offhand,6);
+  assert.equal(s.bonus,3);
+  assert.equal(setup.offhand,0);
+  assert.equal(rankSlot('melee',setup,'shield').find(r=>r.item.id===12954).delta,0);
+  assert.ok(rankSlot('melee',setup,'shield').find(r=>!r.item.id).delta<0);
+});
+test('ammunition respects the weapon and tier and remembers explicit choices',()=>{
+  const s={...COMPARE_DEFAULTS.ranged,level:99,items:{weapon:861,ammo:882}};
+  assert.equal(equipped('ranged',s).items.ammo.name,'Bronze arrow');
+  assert.equal(rankSlot('ranged',s,'ammo',{world:'all'})[0].item.name,'Amethyst arrow');
+  assert.equal(rankSlot('ranged',{...s,ammoTier:'rune'},'ammo')[0].item.name,'Rune arrow');
+  assert.equal(equipped('ranged',{...s,items:{weapon:9185,ammo:882}}).items.ammo.name,'Runite bolts');
+});
+test('F2P and usable filters apply to armour',()=>{
+ const rows=rankSlot('melee',COMPARE_DEFAULTS.melee,'body',{world:'f2p',usable:true});
+ assert.ok(rows.some(r=>r.item.name==='Bronze platebody'));
+ assert.ok(rows.every(r=>!r.item.members && (r.item.req.defence??1)<=1));
+});

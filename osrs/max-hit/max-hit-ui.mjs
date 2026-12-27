@@ -1,5 +1,6 @@
+import {slots,equipped,withGear,rankSlot} from './loadout.mjs';
 import {MODES,BOOSTS,PRAYERS,STYLES,SETS,TARGETS,SPELLS,sanitize} from './max-hit-model.mjs?v=2';
-import {COMPARE_DEFAULTS,compareAll,compareWeapon,requirementText,CATALOG} from './weapon-comparison.mjs?v=2';
+import {COMPARE_DEFAULTS,compareAll,compareWeapon,requirementText,CATALOG} from './weapon-comparison.mjs?v=3';
 const $=id=>document.getElementById(id);
 const make=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
 const storageKey='osrs-weapon-comparison-v2',names={melee:'Melee',ranged:'Ranged',magic:'Magic'};
@@ -27,15 +28,15 @@ function fieldsFor(m,s){
  main.push(sel('boost','Potion / boost',BOOSTS[m]));
  if(s.boost==='custom')main.push(num('customBoost','Custom level change',-99,50));
  main.push(sel('prayer','Prayer',PRAYERS[m]));
- main.push(num('bonus',m==='magic'?'Other gear damage (%)':m==='ranged'?'Other ranged strength':'Other strength bonus',m==='magic'?0:-64,m==='magic'?100:400,'Exclude weapon, ammo and offhand; added automatically.',m==='magic'?.1:1));
+ main.push(num('bonus',m==='magic'?'Extra gear damage (%)':m==='ranged'?'Extra ranged strength':'Extra strength bonus',m==='magic'?0:-64,m==='magic'?100:400,'Extra bonus beyond selected equipment.',m==='magic'?.1:1));
  main.push(num('chance','Assumed hit chance (%)',0,100,'100% = always hits; not target-specific.',.1));
  if(m==='melee')main.push(sel('style','Combat style',[['best','Best strength style'],...STYLES.melee],'Falls back to a weapon’s available style.'));
- if(m==='ranged')main.push(sel('style','Combat style',STYLES.ranged),sel('ammoTier','Ammunition',[['best','Best compatible'],['rune','Rune or lower'],['adamant','Adamant or lower']],'Normal ammo; no enchanted bolt procs.'));
+ if(m==='ranged')main.push(sel('style','Combat style',STYLES.ranged),sel('ammoTier','Ammo limit',[['best','Best compatible'],['rune','Rune or lower'],['adamant','Adamant or lower']],'Normal ammo; no enchanted bolt procs.'));
  if(m==='magic')main.push(sel('spell','Spell for non-powered staves',SPELLS.filter(x=>x.group!=='Powered staves').map(x=>[x.id,x.name+' · Lv '+x.level,x.group]),'Powered staves use their own spell.',true));
- const extra=[num('offhand',m==='magic'?'Offhand magic damage (%)':m==='melee'?'Offhand strength':'Offhand ranged strength',m==='magic'?0:-64,m==='magic'?100:100,'Only applied to one-handed weapons.',m==='magic'?.1:1),num('defence','Defence level',1,99,'For weapon requirements.'),sel('target','Target / Slayer bonus',TARGETS[m],'Target bonuses must be applicable.',true),chk('wilderness','Wilderness NPC weapon bonuses')];
+ const extra=[num('offhand',m==='magic'?'Offhand magic damage (%)':m==='melee'?'Offhand strength':'Offhand ranged strength',m==='magic'?0:-64,m==='magic'?100:100,'Extra bonus for one-handed weapons.',m==='magic'?.1:1),num('defence','Defence level',1,99,'For weapon requirements.'),sel('target','Target / Slayer bonus',TARGETS[m],'Target bonuses must be applicable.',true),chk('wilderness','Wilderness NPC weapon bonuses')];
  if(m!=='magic')extra.push(sel('set','Armour set',SETS[m]),chk('dragons','Dragon target (hunter weapons)'));
  if(m==='melee')extra.push(sel('size','Scythe target size',[[1,'1×1'],[2,'2×2'],[3,'3×3 or larger']]));
- if(m==='ranged')extra.push(chk('crystal','Full crystal armour (Crystal bow/Bowfa)'),num('strength','Strength level (Atlatl / Hunter’s spear)',1,99),num('meleeGear','Other melee strength (Atlatl / spear)',-64,400),sel('meleeBoost','Strength potion (Atlatl / spear)',BOOSTS.melee.filter(x=>x[0]!=='custom')));
+ if(m==='ranged')extra.push(chk('crystal','Full crystal armour (Crystal bow/Bowfa)'),num('strength','Strength level (Atlatl / Hunter’s spear)',1,99),num('meleeGear','Extra melee strength (Atlatl / spear)',-64,400),sel('meleeBoost','Strength potion (Atlatl / spear)',BOOSTS.melee.filter(x=>x[0]!=='custom')));
  if(m==='magic'){
   extra.push(num('attack','Attack level',1,99,'For staff requirements.'),num('weakness','Matching elemental weakness (%)',0,200),chk('void','Elite Void mage (+5%)'),chk('chaos','Chaos gauntlets (+3 bolt base)'),chk('amulet','Matching elemental amulet'),chk('charge','Charge + matching cape'),sel('virtus','Virtus pieces',[[0,'None'],[1,'1'],[2,'2'],[3,'3']]),sel('tome','Matching charged tome',[['none','None'],['pvm','PvM'],['pvp','PvP']]),chk('toa','Shadow inside ToA (4× gear)'),sel('mark','Mark of Darkness',[[0,'Inactive'],[25,'Active']]),num('demonEff','Demonbane effectiveness (%)',0,200));
   if(s.spell==='custom')extra.push(num('customBase','Custom base max hit',1,200));
@@ -104,7 +105,7 @@ function detail(r){
  if(r.parts.length)right.append(make('p','Maximum damage per attack: '+r.parts.join(' + ')+' = '+r.max));
  if(r.dps!=null){
   right.append(make('p','Estimated average damage/second at '+setups[mode].chance+'% hit chance: '+r.dps.toFixed(2)));
-  let level=null,bonus=null;const s=setups[mode],step=mode==='magic'?.1:1;
+  let level=null,bonus=null;const s=withGear(mode,setups[mode],equipped(mode,setups[mode]).items),step=mode==='magic'?.1:1;
   for(let l=s.level+1;l<=99;l++){const n=compareWeapon(r.w,mode,{...s,level:l});if(n.max>r.max){level=l;break}}
   for(let i=1;i<=200;i++){const value=Math.round((s.bonus+i*step)*10)/10;if(value>(mode==='magic'?100:400))break;const n=compareWeapon(r.w,mode,{...s,bonus:value});if(n.max>r.max){bonus=value;break}}
   right.append(make('p','Next hit: '+(level!=null?'level '+level:'no level increase through 99')+' · '+(bonus!=null?'other gear bonus '+fmt(bonus)+(mode==='magic'?'%':''):'no nearby gear breakpoint')));
@@ -128,8 +129,58 @@ function buildRow(r){
  btn.onclick=()=>{openId=openId===w.id?null:w.id;render();};buttonCell.append(btn);
  row.append(name,req,bonus,speed,max,dps,buttonCell);return row;
 }
+function drawEquipment(s,items){
+ const current=compareWeapon(items.weapon,mode,s);
+ $('loadout-result').textContent=current.dps==null?'DPS unavailable':current.dps.toFixed(2)+' DPS · '+current.max+' max hit';
+ const buttons=[];
+ for(const [slot,label] of Object.entries(slots)){
+  const blocked=slot==='shield'&&items.weapon.two;
+  const btn=make('button');
+  btn.type='button';btn.disabled=blocked;btn.dataset.slot=slot;
+  btn.append(make('small',label),make('span',blocked?'Two-handed weapon':items[slot].name));
+  btn.onclick=()=>openSlot(slot,items[slot].id);
+  buttons.push(btn);
+ }
+ $('slots').replaceChildren(...buttons);
+}
+const picker=$('picker');
+$('close-picker').onclick=()=>picker.close();
+function openSlot(slot,selected){
+ const rows=rankSlot(mode,setups[mode],slot,filters[mode]);
+ const search=$('item-search'),options=$('options');
+ $('picker-title').textContent=slots[slot]+' · '+names[mode];
+ search.value='';
+ function show(){
+  const query=search.value.trim().toLowerCase();
+  const list=rows.filter(r=>r.item.name.toLowerCase().includes(query));
+  $('item-count').textContent=list.length?list.length+' options':'No matches';
+  const fragment=document.createDocumentFragment();
+  for(const {item,dps,delta} of list){
+   const btn=make('button',null,'item-line');
+   btn.type='button';
+   btn.setAttribute('aria-pressed',String(item.id===selected));
+   const name=make('span',item.name);
+   if(item.id===selected)name.append(make('small','Equipped'));
+   else if(item.two)name.append(make('small','Two-handed'));
+   const change=delta==null?'—':(delta>0?'+':'')+delta.toFixed(3);
+   btn.append(name,make('span',dps==null?'—':dps.toFixed(3)),make('span',change,delta>0?'gain':delta<0?'loss':''));
+   btn.onclick=()=>{
+    const setup=setups[mode];
+    setup.items={...setup.items,[slot]:item.id};
+    picker.close();save();render();
+    document.querySelector('[data-slot="'+slot+'"]').focus({preventScroll:true});
+   };
+   fragment.append(btn);
+  }
+  options.replaceChildren(fragment);options.scrollTop=0;
+ }
+ search.oninput=show;show();picker.showModal();
+}
 function render(){
- const s=setups[mode],f=filters[mode];$('setup-title').textContent=names[mode]+' setup';$('mage-preset').hidden=mode!=='magic';
+ const {items}=equipped(mode,setups[mode]);
+ const s=withGear(mode,setups[mode],items);
+ drawEquipment(s,items);
+ const f=filters[mode];$('setup-title').textContent=names[mode]+' setup';$('mage-preset').hidden=mode!=='magic';
  $('wiki-link').href='https://oldschool.runescape.wiki/w/Maximum_'+mode+'_hit';
  $('dps-note').textContent='Estimated DPS at '+s.chance+'% hit chance, uninterrupted normal attacks. Max hit is damage per attack (multiple hits are shown separately). Not target-defence-adjusted; unique passives may be excluded.';
  const list=sorted(compareAll(mode,s,f),f),tbody=$('weapon-rows'),fragment=document.createDocumentFragment();
