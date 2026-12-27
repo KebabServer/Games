@@ -86,3 +86,37 @@ test('only matching elements gain damage from preset weaknesses',()=>{
   assert.ok(hit('moss','fire-blast')>hit('crab','fire-blast'));
   assert.equal(hit('moss','water-blast'),hit('crab','water-blast'));
 });
+
+import {againstEnemy,attackRolls,incomingRolls} from '../osrs/max-hit/accuracy.mjs';
+test('displayed attack and defence rolls reproduce the weapon comparison',()=>{
+  for(const mode of Object.keys(COMPARE_DEFAULTS)){
+    const setup={...COMPARE_DEFAULTS[mode],enemy:'ogress',level:80};
+    const {items}=equipped(mode,setup);
+    const s=withGear(mode,setup,items);
+    const current=compareWeapon(items.weapon,mode,s);
+    const rolls=attackRolls(items.weapon,mode,againstEnemy(mode,s),current.style);
+    assert.equal(rolls.chance,current.chance);
+    assert.equal(rolls.defence,(rolls.defenceLevel+9)*(rolls.defenceBonus+64));
+  }
+});
+test('enemy attacks use matching player defence, stance and prayer',()=>{
+  const s={...COMPARE_DEFAULTS.melee,defence:60,items:{weapon:1333,shield:12954,body:1127}};
+  const {items}=equipped('melee',s);
+  const crab=incomingRolls(items,s,'aggressive');
+  assert.equal(crab.attack,640);
+  assert.equal(crab.defence,(60+8)*(64+72+23));
+  assert.equal(crab.chance,640/(2*(crab.defence+1)));
+  const fire=incomingRolls(items,{...s,enemy:'fire',prayer:'piety'},'defensive');
+  assert.equal(fire.type,'Slash');
+  assert.equal(fire.attack,(65+9)*(64+50));
+  assert.equal(fire.defence,(75+8+3)*(64+80+24+1));
+});
+test('two-handed weapons suppress offhand defence against custom enemies',()=>{
+  const s={...COMPARE_DEFAULTS.ranged,enemy:'custom',enemyStyle:'Stab',enemyAttack:75,enemyAttackBonus:30,items:{weapon:841,shield:12954}};
+  const {items}=equipped('ranged',s);
+  assert.ok(items.weapon.two);
+  const hit=incomingRolls(items,s,'rapid');
+  assert.equal(hit.attack,84*94);
+  assert.equal(hit.defenceBonus,0);
+  assert.equal(hit.chance,1-(hit.defence+2)/(2*(hit.attack+1)));
+});

@@ -1,4 +1,4 @@
-import {againstEnemy,hitChance} from './accuracy.mjs';
+import {againstEnemy,hitChance} from './accuracy.mjs?v=5';
 import {CATALOG,AMMO} from './weapon-catalog.mjs?v=2';
 import {DEFAULTS,calculate,spellById,boostedLevel} from './max-hit-model.mjs?v=2';
 export {CATALOG};
@@ -92,7 +92,7 @@ export function requirementText(w){
  const entries=Object.entries(w.req).filter(([,v])=>Number.isFinite(v));
  return entries.length?entries.map(([key,v])=>key[0].toUpperCase()+key.slice(1)+' '+v).join(' · '):'—';
 }
-const enemyDefaults={enemy:'crab',enemyDef:1,enemyMagic:1,enemyBonus:0};
+const enemyDefaults={enemy:'crab',enemyStyle:'Crush',enemyAttack:1,enemyAttackBonus:0,enemyDef:1,enemyMagic:1,enemyBonus:0};
 export const COMPARE_DEFAULTS={
  melee:{...DEFAULTS.melee,attack:1,defence:1,style:'best',attackBoost:0,...enemyDefaults,offhand:0,size:1,dragons:false,wilderness:false},
  ranged:{...DEFAULTS.ranged,...enemyDefaults,offhand:0,ammoTier:'best',strength:1,meleeGear:0,meleeBoost:'none',defence:1,wilderness:false,crystal:false,dragons:false},

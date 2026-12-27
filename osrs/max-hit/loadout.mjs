@@ -1,6 +1,6 @@
 import {attackBonuses} from './attack-bonuses.mjs';
 import {equipment} from './gear-catalog.mjs';
-import {CATALOG, ammoChoices, compareWeapon, weaponEligible} from './weapon-comparison.mjs?v=4';
+import {CATALOG, ammoChoices, compareWeapon, weaponEligible} from './weapon-comparison.mjs?v=5';
 
 export const slots = {
   weapon:'Weapon', shield:'Offhand', ammo:'Ammo', head:'Head', cape:'Cape',

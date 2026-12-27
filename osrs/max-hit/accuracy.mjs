@@ -1,20 +1,21 @@
+import {defenceBonuses} from './defence-bonuses.mjs';
 import {boostedLevel,spellById} from './max-hit-model.mjs?v=2';
 
 // OSRS Wiki contributors (CC BY-SA 3.0), weirdgloop/osrs-dps-calc cdn/json/monsters.json.
 // Defence bonuses follow the weapon catalogue order: stab, slash, crush, ranged, magic.
 export const enemies = {
-  crab:{name:'Gemstone Crab',def:1,magic:1,size:5,bonuses:[0,0,0,0,0]},
-  cow:{name:'Cow',def:1,magic:1,size:2,bonuses:[-21,-21,-21,-21,-21]},
-  sand:{name:'Sand Crab',def:1,magic:1,size:1,bonuses:[0,0,0,0,0],element:'earth',severity:20},
-  hill:{name:'Hill Giant',def:26,magic:1,size:2,bonuses:[0,0,0,0,0],element:'earth',severity:25},
-  moss:{name:'Moss giant (42)',def:30,magic:1,size:2,bonuses:[0,0,0,0,0],element:'fire',severity:50},
-  ogress:{name:'Ogress Warrior',def:82,magic:60,size:2,bonuses:[10,12,12,16,14],element:'earth',severity:20},
-  fire:{name:'Fire giant (104)',def:120,magic:1,size:2,bonuses:[20,10,10,-10,50],element:'water',severity:100},
-  abyssal:{name:'Abyssal demon',def:135,magic:1,size:1,bonuses:[20,20,20,20,0]},
+  crab:{style:'Crush',attack:1,attackBonus:0,name:'Gemstone Crab',def:1,magic:1,size:5,bonuses:[0,0,0,0,0]},
+  cow:{style:'Crush',attack:1,attackBonus:-15,name:'Cow',def:1,magic:1,size:2,bonuses:[-21,-21,-21,-21,-21]},
+  sand:{style:'Crush',attack:1,attackBonus:0,name:'Sand Crab',def:1,magic:1,size:1,bonuses:[0,0,0,0,0],element:'earth',severity:20},
+  hill:{style:'Crush',attack:18,attackBonus:18,name:'Hill Giant',def:26,magic:1,size:2,bonuses:[0,0,0,0,0],element:'earth',severity:25},
+  moss:{style:'Crush',attack:30,attackBonus:33,name:'Moss giant (42)',def:30,magic:1,size:2,bonuses:[0,0,0,0,0],element:'fire',severity:50},
+  ogress:{style:'Crush',attack:68,attackBonus:0,name:'Ogress Warrior',def:82,magic:60,size:2,bonuses:[10,12,12,16,14],element:'earth',severity:20},
+  fire:{style:'Slash',attack:65,attackBonus:50,name:'Fire giant (104)',def:120,magic:1,size:2,bonuses:[20,10,10,-10,50],element:'water',severity:100},
+  abyssal:{style:'Stab',attack:97,attackBonus:0,name:'Abyssal demon',def:135,magic:1,size:1,bonuses:[20,20,20,20,0]},
   custom:{name:'Custom enemy'}
 };
 export function enemyFor(s){
-  if(s.enemy==='custom')return {...enemies.custom,def:s.enemyDef,magic:s.enemyMagic,size:s.size,
+  if(s.enemy==='custom')return {...enemies.custom,style:s.enemyStyle??'Crush',attack:s.enemyAttack??1,attackBonus:s.enemyAttackBonus??0,def:s.enemyDef,magic:s.enemyMagic,size:s.size,
     bonuses:Array(5).fill(s.enemyBonus)};
   return enemies[s.enemy]??enemies.crab;
 }
@@ -29,7 +30,11 @@ export function againstEnemy(mode,s){
 const prayerPct={chivalry:15,piety:20,sharp:5,hawk:10,eagle:15,deadeye:18,rigour:20,
   lore:10,might:15,vigour:18,augury:25};
 const scale=(value,pct)=>Math.floor(value*pct/100);
-export function hitChance(w,mode,s,style){
+const types=['Stab','Slash','Crush','Ranged','Magic'];
+function rollChance(attack,defence){
+  return attack>defence?1-(defence+2)/(2*(attack+1)):attack/(2*(defence+1));
+}
+export function attackRolls(w,mode,s,style){
   const enemy=enemyFor(s);
   // Approximate melee attack type from the weapon's strongest native stat.
   const melee=w.atk.slice(0,3);
@@ -47,5 +52,25 @@ export function hitChance(w,mode,s,style){
   if(mode==='magic'&&!w.type.startsWith('Powered')&&spellById(s.spell).element)attack=scale(attack,100+s.weakness);
   if(mode==='ranged'&&s.crystal&&/crystal bow|faerdhinen/i.test(w.name))attack=scale(attack,130);
   const defence=((mode==='magic'?enemy.magic:enemy.def)+9)*(64+enemy.bonuses[index]);
-  return attack>defence?1-(defence+2)/(2*(attack+1)):attack/(2*(defence+1));
+  return {type:types[index],level,bonus,attack,defence,chance:rollChance(attack,defence),
+    defenceLevel:mode==='magic'?enemy.magic:enemy.def,defenceBonus:enemy.bonuses[index]};
+}
+export function hitChance(w,mode,s,style){
+  return attackRolls(w,mode,s,style).chance;
+}
+
+// Every preset attacks with melee. Use the matching defensive stat for each item.
+export function incomingRolls(items,s,style){
+  const enemy=enemyFor(s);
+  const index=types.indexOf(enemy.style);
+  const defenceBonus=Object.entries(items).reduce((sum,[slot,item])=>{
+    if(slot==='shield' && items.weapon.two)return sum;
+    return sum+(defenceBonuses[item.id]?.[index]??0);
+  },0);
+  const stance=style==='controlled'?1:['defensive','longrange'].includes(style)?3:0;
+  const prayer=({chivalry:20,piety:25,rigour:25,augury:25,deadeye:5,vigour:5})[s.prayer]??0;
+  const defence=(scale(s.defence,100+prayer)+stance+8)*Math.max(0,64+defenceBonus);
+  const attack=(enemy.attack+9)*(64+enemy.attackBonus);
+  return {type:enemy.style,level:enemy.attack,bonus:enemy.attackBonus,attack,defence,
+    defenceLevel:s.defence,defenceBonus,chance:rollChance(attack,defence)};
 }

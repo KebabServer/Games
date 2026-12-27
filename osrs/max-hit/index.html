@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
 <title>Max Hit &amp; DPS Calculator | KebabServer</title>
-<link rel="stylesheet" href="../css/styles.css?v=25"><link rel="stylesheet" href="max-hit.css?v=4">
-<script type="module" src="max-hit-ui.mjs?v=4"></script>
+<link rel="stylesheet" href="../css/styles.css?v=25"><link rel="stylesheet" href="max-hit.css?v=5">
+<script type="module" src="max-hit-ui.mjs?v=5"></script>
 </head>
 <body><main class="shell hit-shell">
 <nav><a href="../../">KebabServer / Games</a><a href="../">GE Scanner</a><a href="../enchanting/">Amulet Enchanting</a><a href="../decanting/">Potion Decanting</a><a href="../tanning/">Dragonhide Tanning</a><a href="../quests/">Quests</a><a href="../transportation/">Transportation</a><a href="../combat/">Combat Calculator</a><a href="./" aria-current="page">Max Hit Calculator</a></nav>
@@ -23,15 +23,11 @@
 </section>
 <section class="panel equipment" aria-labelledby="equipment-title">
 <div class="hit-panel-heading"><h2 id="equipment-title">Equipment</h2><strong id="loadout-result" class="gold" aria-live="polite"></strong></div>
-<p class="note">Select a slot to compare swaps by DPS gain. Hit chance updates with your gear and enemy. Weapons use the best allowed ammo if your selection is incompatible.</p>
+<div id="matchup" aria-label="Combat stats"></div>
+<p class="note">Choose an item to equip it. Each list shows total DPS and the change from your current gear. Incompatible ammo switches to the best allowed option.</p>
 <div id="slots"></div>
-<p class="note">Availability and level filters below apply to slot lists. Manual bonuses add to gear. Set and special effect controls can override equipment.</p>
-<dialog id="picker" aria-labelledby="picker-title">
-<div class="hit-panel-heading"><h2 id="picker-title"></h2><button type="button" id="close-picker">Close</button></div>
-<input type="search" id="item-search" placeholder="Search items" aria-label="Search items" autofocus>
-<div class="item-line note"><span id="item-count"></span><span>DPS</span><span>Change ↓</span></div>
-<div id="options"></div>
-</dialog>
+<p class="note">Availability and level filters below apply to these lists. Manual bonuses add to gear.</p>
+
 </section>
 <section class="panel compare-panel" aria-labelledby="comparison-title">
 <div class="hit-panel-heading"><div><h2 id="comparison-title">Weapon comparison</h2><p id="table-count" class="muted" role="status"></p></div><div class="table-source"><a id="wiki-link" href="https://oldschool.runescape.wiki/w/Maximum_melee_hit" target="_blank" rel="noopener">Wiki formula ↗</a></div></div>

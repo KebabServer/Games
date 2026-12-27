@@ -1,7 +1,7 @@
-import {enemies,enemyFor} from './accuracy.mjs';
-import {slots,equipped,withGear,rankSlot} from './loadout.mjs?v=4';
+import {enemies,enemyFor,againstEnemy,attackRolls,incomingRolls} from './accuracy.mjs?v=5';
+import {slots,equipped,withGear,rankSlot} from './loadout.mjs?v=5';
 import {MODES,BOOSTS,PRAYERS,STYLES,SETS,TARGETS,SPELLS,sanitize} from './max-hit-model.mjs?v=2';
-import {COMPARE_DEFAULTS,compareAll,compareWeapon,requirementText,CATALOG} from './weapon-comparison.mjs?v=4';
+import {COMPARE_DEFAULTS,compareAll,compareWeapon,requirementText,CATALOG} from './weapon-comparison.mjs?v=5';
 const $=id=>document.getElementById(id);
 const make=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
 const storageKey='osrs-weapon-comparison-v2',names={melee:'Melee',ranged:'Ranged',magic:'Magic'};
@@ -24,7 +24,7 @@ const sel=(key,label,options,help='',wide=false)=>({key,label,options,help,wide,
 const chk=(key,label)=>({key,label,type:'check'});
 function fieldsFor(m,s){
  const stat=m==='melee'?'Strength':m==='ranged'?'Ranged':'Magic';
- const main=[num('level',stat+' level',1,99)];
+ const main=[num('level',stat+' level',1,99),num('defence','Defence level',1,99)];
  if(m==='melee')main.push(num('attack','Attack level',1,99,'Used for accuracy and weapon requirements.'));
  main.push(sel('boost','Potion / boost',BOOSTS[m]));
  if(s.boost==='custom')main.push(num('customBoost','Custom level change',-99,50));
@@ -33,11 +33,14 @@ function fieldsFor(m,s){
  const enemy=enemyFor(s);
  main.push(sel('enemy','Enemy',Object.entries(enemies).map(([id,e])=>[id,e.name]),
   s.enemy==='custom'?'Set the stats for this combat style.':('Defence '+enemy.def+' · Magic '+enemy.magic+(m==='magic'&&enemy.element?' · '+enemy.element+' weakness '+enemy.severity+'%':''))));
- if(s.enemy==='custom')main.push(m==='magic'?num('enemyMagic','Enemy Magic level',0,1000):num('enemyDef','Enemy Defence level',0,1000),num('enemyBonus','Enemy defence bonus',-64,1000,'Against the selected combat style.'));
+ if(s.enemy==='custom')main.push(
+  sel('enemyStyle','Enemy attack style',['Stab','Slash','Crush'].map(v=>[v,v])),
+  num('enemyAttack','Enemy Attack level',0,1000),num('enemyAttackBonus','Enemy attack bonus',-64,1000),
+  m==='magic'?num('enemyMagic','Enemy Magic level',0,1000):num('enemyDef','Enemy Defence level',0,1000),num('enemyBonus','Enemy defence bonus',-64,1000,'Against the selected combat style.'));
  if(m==='melee')main.push(sel('style','Combat style',[['best','Best strength style'],...STYLES.melee],'Falls back to a weapon’s available style.'));
  if(m==='ranged')main.push(sel('style','Combat style',STYLES.ranged),sel('ammoTier','Ammo limit',[['best','Best compatible'],['rune','Rune or lower'],['adamant','Adamant or lower']],'Normal ammo; no enchanted bolt procs.'));
  if(m==='magic')main.push(sel('spell','Spell for non-powered staves',SPELLS.filter(x=>x.group!=='Powered staves').map(x=>[x.id,x.name+' · Lv '+x.level,x.group]),'Powered staves use their own spell.',true));
- const extra=[num('offhand',m==='magic'?'Offhand magic damage (%)':m==='melee'?'Offhand strength':'Offhand ranged strength',m==='magic'?0:-64,m==='magic'?100:100,'Extra bonus for one-handed weapons.',m==='magic'?.1:1),num('defence','Defence level',1,99,'For weapon requirements.'),sel('target','Target / Slayer bonus',TARGETS[m],'Target bonuses must be applicable.',true),chk('wilderness','Wilderness NPC weapon bonuses')];
+ const extra=[num('offhand',m==='magic'?'Offhand magic damage (%)':m==='melee'?'Offhand strength':'Offhand ranged strength',m==='magic'?0:-64,m==='magic'?100:100,'Extra bonus for one-handed weapons.',m==='magic'?.1:1),sel('target','Target / Slayer bonus',TARGETS[m],'Target bonuses must be applicable.',true),chk('wilderness','Wilderness NPC weapon bonuses')];
  if(m!=='magic')extra.push(sel('set','Armour set',SETS[m]),chk('dragons','Dragon target (hunter weapons)'));
  if(m==='melee')extra.push(sel('size','Scythe target size',[[1,'1×1'],[2,'2×2'],[3,'3×3 or larger']]));
  if(m==='ranged')extra.push(chk('crystal','Full crystal armour (Crystal bow/Bowfa)'),num('strength','Strength level (Atlatl / Hunter’s spear)',1,99),num('meleeGear','Extra melee strength (Atlatl / spear)',-64,400),sel('meleeBoost','Strength potion (Atlatl / spear)',BOOSTS.melee.filter(x=>x[0]!=='custom')));
@@ -137,60 +140,105 @@ function buildRow(r){
  if(r.parts.length>1)max.append(make('small',r.parts.join(' + '),'weapon-sub'));
  const dps=make('td',r.dps==null?'—':r.dps.toFixed(2),'weapon-stat weapon-dps');
  const buttonCell=make('td'),btn=make('button',openId===w.id?'Hide':'Details','row-detail');btn.type='button';btn.setAttribute('aria-expanded',String(openId===w.id));btn.setAttribute('aria-label',(openId===w.id?'Hide':'Show')+' details for '+w.name);
- btn.onclick=()=>{openId=openId===w.id?null:w.id;render();};buttonCell.append(btn);
+ btn.onclick=()=>{openId=openId===w.id?null:w.id;render(false);};buttonCell.append(btn);
  row.append(name,req,bonus,speed,max,dps,buttonCell);return row;
+}
+const signed=n=>n>0?'+'+n:String(n);
+function combatSide(title,outgoing,incoming){
+ const card=make('section',null,'combat-side');
+ const header=make('div',null,'combat-heading');
+ header.append(make('strong',title),make('span',outgoing.chance==null?'Hit chance unavailable':(100*outgoing.chance).toFixed(2)+'% to hit'));
+ card.append(header);
+ for(const [label,type,roll,level,bonus] of [
+  ['Attack',outgoing.type,outgoing.attack,outgoing.level,outgoing.bonus],
+  ['Defence',incoming.type,incoming.defence,incoming.defenceLevel,incoming.defenceBonus]
+ ]){
+  const line=make('div',null,'combat-line');
+  line.append(make('span',label+' roll'),make('strong',fmt(roll,0)),
+   make('span',type+' · Lv '+level+' · '+signed(bonus)+' bonus','muted'));
+  card.append(line);
+ }
+ return card;
+}
+
+const slotQueries=Object.fromEntries(MODES.map(m=>[m,{}]));
+function slotList(slot,label,items){
+ const card=make('section',null,'slot-list');
+ card.dataset.slot=slot;
+ const heading=make('h3',label);
+ heading.tabIndex=-1;
+ card.append(heading);
+ if(slot==='shield'&&items.weapon.two){
+  card.append(make('p','Unavailable with a two-handed weapon.','note'));
+  return card;
+ }
+ const selected=items[slot];
+ const rows=rankSlot(mode,setups[mode],slot,filters[mode]);
+ const search=make('input'),options=make('div',null,'slot-options');
+ search.type='search';search.placeholder='Search '+label.toLowerCase();
+ search.setAttribute('aria-label',search.placeholder);
+ search.value=slotQueries[mode][slot]||'';
+ function equip(id){
+  const setup=setups[mode];
+  setup.items={...setup.items,[slot]:id};
+  slotQueries[mode][slot]='';
+  save();render();
+  document.querySelector('[data-slot="'+slot+'"] h3')?.focus({preventScroll:true});
+ }
+ if(selected.id && rows.some(r=>r.item.id===0)){
+  const clear=make('button','×','clear-slot');
+  clear.type='button';
+  clear.setAttribute('aria-label','Remove '+selected.name);
+  clear.onclick=()=>equip(0);
+  heading.append(clear);
+ }
+ card.append(make('div',selected.name,'equipped-name'),search,options);
+ function show(){
+  const query=search.value.trim().toLowerCase();
+  const list=query?rows.filter(r=>r.item.name.toLowerCase().includes(query)):rows;
+  options.replaceChildren();options.scrollTop=0;
+  if(!list.length)options.append(make('p','No matches','note'));
+  let offset=0;
+  function more(){
+   const page=list.slice(offset,offset+20);
+   for(const {item,dps,delta} of page){
+    const btn=make('button',null,'swap');
+    btn.type='button';
+    btn.setAttribute('aria-pressed',String(item.id===selected.id));
+    const change=delta==null?'—':(delta>0?'+':'')+delta.toFixed(3);
+    const total=dps==null?'Unavailable':dps.toFixed(3)+' DPS';
+    btn.append(make('span',item.name+(item.two?' · 2H':''),'swap-name'),make('span',total),
+     make('span',change,delta>0?'gain':delta<0?'loss':'muted'));
+    btn.onclick=()=>equip(item.id);
+    options.append(btn);
+   }
+   offset+=page.length;
+   if(offset<list.length){
+    const next=make('button','Show more ('+(list.length-offset)+')','more-swaps');
+    next.type='button';
+    next.onclick=()=>{const first=offset;next.remove();more();options.children[first]?.focus()};
+    options.append(next);
+   }
+  }
+  more();
+ }
+ search.oninput=()=>{slotQueries[mode][slot]=search.value;show()};
+ show();
+ return card;
 }
 function drawEquipment(s,items){
  const current=compareWeapon(items.weapon,mode,s);
- $('loadout-result').textContent=current.dps==null?'DPS unavailable':current.dps.toFixed(2)+' DPS · '+current.max+' max hit · '+(current.chance*100).toFixed(2)+'% hit chance';
- const buttons=[];
- for(const [slot,label] of Object.entries(slots)){
-  const blocked=slot==='shield'&&items.weapon.two;
-  const btn=make('button');
-  btn.type='button';btn.disabled=blocked;btn.dataset.slot=slot;
-  btn.append(make('small',label),make('span',blocked?'Two-handed weapon':items[slot].name));
-  btn.onclick=()=>openSlot(slot,items[slot].id);
-  buttons.push(btn);
- }
- $('slots').replaceChildren(...buttons);
+ $('loadout-result').textContent=current.dps==null?'DPS unavailable':current.dps.toFixed(3)+' DPS · '+current.max+' max hit';
+ const outgoing=attackRolls(items.weapon,mode,againstEnemy(mode,s),current.style);
+ if(current.dps==null)outgoing.chance=null;
+ const incoming=incomingRolls(items,s,current.style);
+ $('matchup').replaceChildren(combatSide('Player',outgoing,incoming),combatSide(enemyFor(s).name,incoming,outgoing));
+ $('slots').replaceChildren(...Object.entries(slots).map(([slot,label])=>slotList(slot,label,items)));
 }
-const picker=$('picker');
-$('close-picker').onclick=()=>picker.close();
-function openSlot(slot,selected){
- const rows=rankSlot(mode,setups[mode],slot,filters[mode]);
- const search=$('item-search'),options=$('options');
- $('picker-title').textContent=slots[slot]+' · '+names[mode];
- search.value='';
- function show(){
-  const query=search.value.trim().toLowerCase();
-  const list=rows.filter(r=>r.item.name.toLowerCase().includes(query));
-  $('item-count').textContent=list.length?list.length+' options':'No matches';
-  const fragment=document.createDocumentFragment();
-  for(const {item,dps,delta} of list){
-   const btn=make('button',null,'item-line');
-   btn.type='button';
-   btn.setAttribute('aria-pressed',String(item.id===selected));
-   const name=make('span',item.name);
-   if(item.id===selected)name.append(make('small','Equipped'));
-   else if(item.two)name.append(make('small','Two-handed'));
-   const change=delta==null?'—':(delta>0?'+':'')+delta.toFixed(3);
-   btn.append(name,make('span',dps==null?'—':dps.toFixed(3)),make('span',change,delta>0?'gain':delta<0?'loss':''));
-   btn.onclick=()=>{
-    const setup=setups[mode];
-    setup.items={...setup.items,[slot]:item.id};
-    picker.close();save();render();
-    document.querySelector('[data-slot="'+slot+'"]').focus({preventScroll:true});
-   };
-   fragment.append(btn);
-  }
-  options.replaceChildren(fragment);options.scrollTop=0;
- }
- search.oninput=show;show();picker.showModal();
-}
-function render(){
+function render(updateEquipment=true){
  const {items}=equipped(mode,setups[mode]);
  const s=withGear(mode,setups[mode],items);
- drawEquipment(s,items);
+ if(updateEquipment)drawEquipment(s,items);
  const f=filters[mode];$('setup-title').textContent=names[mode]+' setup';$('mage-preset').hidden=mode!=='magic';
  $('wiki-link').href='https://oldschool.runescape.wiki/w/Maximum_'+mode+'_hit';
  $('dps-note').textContent='Estimated DPS against '+enemyFor(s).name+' assumes uninterrupted attacks. Melee uses each weapon’s highest attack bonus to estimate its attack type. Some weapon passives are excluded.';
@@ -213,10 +261,10 @@ function switchMode(next){
 for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>switchMode(b.dataset.mode);
 for(const b of document.querySelectorAll('[data-world]'))b.onclick=()=>{filters[mode].world=b.dataset.world;switchMode(mode)};
 for(const [id,key] of [['show-lower','lower'],['usable-only','usable'],['restricted','restricted']])$(id).onclick=()=>{filters[mode][key]=!filters[mode][key];switchMode(mode)};
-$('weapon-search').addEventListener('input',e=>{filters[mode].query=e.target.value.trim();openId=null;render()});
-for(const b of document.querySelectorAll('[data-sort-key]'))b.onclick=()=>{const f=filters[mode],key=b.dataset.sortKey;f.dir=f.sort===key?-f.dir: ['name','req','ticks'].includes(key)?1:-1;f.sort=key;save();render()};
-$('reset').onclick=()=>{setups[mode]={...COMPARE_DEFAULTS[mode]};filters[mode]=defaultFilters();switchMode(mode)};
-$('mage-preset').onclick=()=>{setups.magic={...COMPARE_DEFAULTS.magic};filters.magic={...defaultFilters(),world:'f2p',lower:true};switchMode('magic')};
+$('weapon-search').addEventListener('input',e=>{filters[mode].query=e.target.value.trim();openId=null;render(false)});
+for(const b of document.querySelectorAll('[data-sort-key]'))b.onclick=()=>{const f=filters[mode],key=b.dataset.sortKey;f.dir=f.sort===key?-f.dir: ['name','req','ticks'].includes(key)?1:-1;f.sort=key;save();render(false)};
+$('reset').onclick=()=>{slotQueries[mode]={};setups[mode]={...COMPARE_DEFAULTS[mode]};filters[mode]=defaultFilters();switchMode(mode)};
+$('mage-preset').onclick=()=>{slotQueries.magic={};setups.magic={...COMPARE_DEFAULTS.magic};filters.magic={...defaultFilters(),world:'f2p',lower:true};switchMode('magic')};
 $('import-levels').onclick=()=>{
  try{const saved=JSON.parse(localStorage.getItem('osrs-combat-calculator-v1')||'null')?.levels;if(!saved){$('storage-status').textContent='No saved Combat Calculator levels found.';return}
  for(const m of MODES){const key=m==='melee'?'strength':m;const s=setups[m];for(const k of ['attack','strength','ranged','magic','defence'])if(Number.isInteger(saved[k])&&saved[k]>=1&&saved[k]<=99)s[k]=saved[k];if(Number.isInteger(saved[key]))s.level=saved[key]}
