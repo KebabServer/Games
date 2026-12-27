@@ -1,10 +1,11 @@
-import {defenceBonuses} from './defence-bonuses.mjs?v=6';
-import {boostedLevel,spellById} from './max-hit-model.mjs?v=6';
+import {defenceBonuses} from './defence-bonuses.mjs?v=8';
+import {boostedLevel,spellById} from './max-hit-model.mjs?v=8';
 
 // OSRS Wiki contributors (CC BY-SA 3.0), weirdgloop/osrs-dps-calc cdn/json/monsters.json.
 // Defence bonuses follow the weapon catalogue order: stab, slash, crush, ranged, magic.
 export const enemies = {
   crab:{style:'Crush',attack:1,attackBonus:0,name:'Gemstone Crab',def:1,magic:1,size:5,bonuses:[0,0,0,0,0]},
+  rat:{style:'Stab',attack:22,attackBonus:0,name:'Giant rat (26)',def:22,magic:1,size:2,bonuses:[0,0,0,0,0],rat:true},
   cow:{style:'Crush',attack:1,attackBonus:-15,name:'Cow',def:1,magic:1,size:2,bonuses:[-21,-21,-21,-21,-21]},
   sand:{style:'Crush',attack:1,attackBonus:0,name:'Sand Crab',def:1,magic:1,size:1,bonuses:[0,0,0,0,0],element:'earth',severity:20},
   hill:{style:'Crush',attack:18,attackBonus:18,name:'Hill Giant',def:26,magic:1,size:2,bonuses:[0,0,0,0,0],element:'earth',severity:25},
@@ -38,7 +39,7 @@ export function attackRolls(w,mode,s,style){
   const enemy=enemyFor(s);
   // Approximate melee attack type from the weapon's strongest native stat.
   const melee=w.atk.slice(0,3);
-  const index=mode==='ranged'?3:mode==='magic'?4:melee.indexOf(Math.max(...melee));
+  const index=mode==='ranged'?3:mode==='magic'?4:(melee.every(v=>v===0)&&['Blunt','Unarmed'].includes(w.type)?2:melee.indexOf(Math.max(...melee)));
   let bonus=w.atk[index]+(s.gearAtk?.[index]??0)+(w.two?0:s.shieldAtk?.[index]??0);
   const level=mode==='melee'?s.attack+(s.attackBoost||0):boostedLevel(mode,s).level;
   const stance=style==='accurate'?3:style==='controlled'?1:0;

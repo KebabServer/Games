@@ -1,11 +1,7 @@
-import {againstEnemy,hitChance} from './accuracy.mjs?v=6';
-import {CATALOG,AMMO} from './weapon-catalog.mjs?v=2';
-import {DEFAULTS,calculate,spellById,boostedLevel} from './max-hit-model.mjs?v=6';
+import {againstEnemy,hitChance,enemyFor} from './accuracy.mjs?v=8';
+import {CATALOG,AMMO,AMMO_GROUPS} from './weapon-catalog.mjs?v=8';
+import {DEFAULTS,calculate,spellById,boostedLevel} from './max-hit-model.mjs?v=8';
 export {CATALOG};
-const arrows=[882,884,886,888,890,892,21326,11212];
-const bolts=[877,9139,9140,9141,9142,9143,9144,21905];
-const javelins=[825,826,827,828,829,830,21318,19484];
-const darts=[806,807,808,809,810,811,25849,11230];
 const low=/^(bronze|iron|steel|black|white|mithril|adamant|blurite|oak|willow|maple|training|wooden|ironwood|camphor)\b/i;
 const maxreq=w=>Math.max(0,...Object.values(w.req).filter(Number.isFinite));
 export function isLowerTier(w,mode){
@@ -17,43 +13,52 @@ export function isLowerTier(w,mode){
  return (w.req.magic||0)<40;
 }
 function ammoIDs(w){
- const n=w.name.toLowerCase(),t=w.type;
+ const n=w.name.toLowerCase(),t=w.type,g=AMMO_GROUPS;
  if(n.includes('blowpipe')){
-  let max=7;if(n.startsWith('camphor'))max=3;else if(n.startsWith('ironwood'))max=4;else if(n.startsWith('rosewood'))max=5;
-  return darts.slice(0,max+1);
+  const max=n.startsWith('camphor')?3:n.startsWith('ironwood')?4:n.startsWith('rosewood')?5:7;
+  return g.darts.filter(id=>AMMO[id].tier<=max);
  }
- if(n.includes('ballista'))return javelins;
- if(n.includes('karil')&&t==='Crossbow')return [4740];
- if(n.includes('dorgeshuun'))return [877,9139,9140,8882];
- if(n.includes('sunlight crossbow'))return [28872,28878];
- if(n.includes("hunters' crossbow"))return [10158,10159];
- if(n.includes('ogre bow'))return n.includes('comp')?[2866,4803]:[2866];
- if(n.includes('atlatl'))return [28991];
+ if(n.includes('ballista'))return g.javelin;
+ if(n.includes('karil')&&t==='Crossbow')return g.karil;
+ if(n.includes('dorgeshuun'))return g.dorgeshuun;
+ if(n.includes('sunlight crossbow'))return g.sunlight;
+ if(n.includes("hunters' crossbow"))return g.hunter;
+ if(n.includes('ascension crossbow'))return g.ascension;
+ if(n.includes('ogre bow'))return n.includes('comp')?g.comp_ogre:g.ogre;
+ if(n.includes('atlatl'))return g.atlatl;
+ if(t==='Salamander')return n.includes('swamp')?g.swamp:n.includes('orange')?g.orange:n.includes('red')?g.red:n.includes('black')?g.black:n.includes('tecu')?g.tecu:null;
  if(t==='Bow'){
   if(/crystal bow|corrupted bow|faerdhinen|craw's bow|webweaver|starter bow/.test(n))return [];
-  let max=/^(shortbow|longbow)|rain bow|cursed goblin|training shortbow/.test(n)?1:/oak/.test(n)?2:/willow/.test(n)?3:/maple/.test(n)?4:/yew/.test(n)?5:/magic (short|long|comp)bow|seercull|bone shortbow/.test(n)?6:/dark bow|twisted bow|3rd age bow|venator bow|scorching bow|nature's recurve/.test(n)?7:-1;
-  return max<0?null:arrows.slice(0,max+1);
+  if(n.includes('training shortbow'))return g.training;
+  if(/^(shortbow|longbow)|rain bow|cursed goblin|painted shortbow/.test(n))return g.bow_t1;
+  if(/oak/.test(n))return g.bow_t5;
+  if(/willow/.test(n))return g.bow_t20;
+  if(/maple/.test(n))return g.bow_t30;
+  if(/yew/.test(n))return g.bow_t40;
+  if(/magic (shortbow|longbow|comp bow)|seercull|bone shortbow/.test(n))return g.bow_t50;
+  if(/dark bow|twisted bow|3rd age bow|venator bow|scorching bow|nature's recurve/.test(n))return g.bow_t60;
+  return null;
  }
  if(t==='Crossbow'){
-  let max=/^(crossbow|phoenix crossbow|bronze)/.test(n)?0:/blurite/.test(n)?1:/^iron /.test(n)?2:/^steel /.test(n)?3:/^mithril /.test(n)?4:/^adamant /.test(n)?5:/^rune /.test(n)?6:/dragon|armadyl|zaryte|king's barrage/.test(n)?7:-1;
-  return max<0?null:bolts.slice(0,max+1);
+  if(/^(crossbow|phoenix crossbow|bronze)/.test(n))return g.cb_t1;
+  if(/blurite/.test(n))return g.cb_t16;
+  if(/^iron /.test(n))return g.cb_t26;
+  if(/^steel /.test(n))return g.cb_t31;
+  if(/^mithril /.test(n))return g.cb_t36;
+  if(/^adamant /.test(n))return g.cb_t46;
+  if(/^rune /.test(n))return g.cb_t61;
+  if(/dragon|armadyl|zaryte|king's barrage/.test(n))return g.cb_t64;
+  return null;
  }
- if(t==='Salamander'||t==='Gun')return null; // their damage is not determined by regular ammunition strength
+ if(t==='Gun')return null;
  return [];
 }
 const ammoFamilyCap={best:Infinity,rune:5,adamant:4};
-function materialRank(id){
- const i=arrows.indexOf(id);if(i>=0)return i;
- const b=bolts.indexOf(id);if(b>=0)return b===0?0:b-1;
- const j=javelins.indexOf(id);if(j>=0)return j;
- const d=darts.indexOf(id);if(d>=0)return d;
- return 0;
-}
 export function ammoChoices(w,mode='best'){
  const ids=ammoIDs(w);if(ids===null)return null;if(!ids.length)return [];
- const eligible=ids.filter(id=>AMMO[id]&&(!(!w.members&&AMMO[id].members))&&materialRank(id)<=(ammoFamilyCap[mode]??Infinity));
- // Preserve a valid ammo when a fixed-ammo weapon has no tier alternative.
- return (eligible.length?eligible:ids.filter(id=>AMMO[id]&&(w.members||!AMMO[id].members))).sort((a,b)=>AMMO[b].str-AMMO[a].str).map(id=>({id,...AMMO[id]}));
+ const eligible=ids.filter(id=>AMMO[id]&&AMMO[id].tier<=(ammoFamilyCap[mode]??Infinity));
+ // Keep fixed-ammo weapons usable if the tier cap excludes their only ammunition.
+ return (eligible.length?eligible:ids.filter(id=>AMMO[id])).sort((a,b)=>AMMO[b].str-AMMO[a].str||Number(AMMO[a].members)-Number(AMMO[b].members)).map(id=>({id,...AMMO[id]}));
 }
 export function compatibleAmmo(w,mode='best',selected){
  const choices=ammoChoices(w,mode);
@@ -106,6 +111,8 @@ export function compareWeapon(w,mode,s){
  const conditional=(msg)=>notes.push(msg);
  const unavailable=(msg)=>({w,ticks,max:null,dps:null,parts:[],bonus,style,ammo,notes:[...notes,msg],eligible:weaponEligible(w,mode,s),baseResult:null});
  if(w.restricted)conditional('Restricted encounter / activity weapon; verify availability and target.');
+ const bone=/^bone (mace|shortbow|staff)$/.test(n);
+ if(bone&&!enemyFor(s).rat)return unavailable('This weapon can only damage rats. Select a rat as the enemy.');
  const gear=(s.bonus||0)+(w.two?0:s.offhand||0);
  if(mode==='melee'){
   style=styleFor(w,s.style);
@@ -114,14 +121,14 @@ export function compareWeapon(w,mode,s){
   bonus=gear+w.s;
   const effect=n.includes("osmumten's fang")?'fang':s.dragons&&n.includes('dragon hunter lance')?'dhl':s.wilderness&&/chainmace/.test(n)?'chainmace':'none';
   const cfg={...s,bonus:Math.max(-64,Math.min(500,bonus)),style,effect};
-  baseResult=calculate(mode,cfg);max=baseResult.max;parts=[max];avg=average(max);
+  baseResult=calculate(mode,cfg);max=baseResult.max+(bone?10:0);parts=[max];avg=average(max);
   if(effect==='fang'){
    const raw=calculate(mode,{...cfg,effect:'none'}).max;
    avg=average(max,Math.floor(raw*.15));conditional('Fang damage range; accuracy advantage not included in this estimate.');
   }
   if(/scythe of vitur/.test(n)){parts=[max,...(s.size>=2?[Math.floor(max/2)]:[]),...(s.size>=3?[Math.floor(max/4)]:[])];avg=parts.reduce((a,x)=>a+average(x),0);conditional('Scythe hit count based on target size.')}
   if(/dual macuahuitl|sulphur blades|glacial temotli|earthbound tecpatl|torag's hammers/.test(n)){parts=[Math.floor(max/2),Math.ceil(max/2)];avg=parts.reduce((a,x)=>a+average(x),0);if(n.includes('dual macuahuitl'))conditional('Second hit requires first hit to land; estimated accordingly.');if(n.includes('dual macuahuitl'))avg=average(parts[0])+chance*average(parts[1]);}
-  if(/soulreaper|keris|dharok|bulwark|bone mace|arclight|emberlight|darklight|silverlight|blisterwood|colossal blade|leaf-bladed battleaxe|inquisitor/.test(n))conditional('Base stats; conditional weapon / full-set effects not included.');
+  if(/soulreaper|keris|dharok|bulwark|arclight|emberlight|darklight|silverlight|blisterwood|colossal blade|leaf-bladed battleaxe|inquisitor/.test(n))conditional('Base stats; conditional weapon / full-set effects not included.');
  }else if(mode==='ranged'){
   style=s.style==='rapid'&&(!w.styles.length||w.styles.includes('rapid'))?'rapid':s.style==='accurate'?'accurate':s.style==='longrange'?'longrange':'accurate';
   ticks=Math.max(1,w.ticks-(style==='rapid'?1:0));
@@ -139,13 +146,13 @@ export function compareWeapon(w,mode,s){
    if(s.target==='slayer')baseResult={...baseResult,max:Math.floor(baseResult.max*7/6)};
    conditional('Damage uses melee Strength and melee gear bonus; Ranged skill is required to equip.');
   }else baseResult=calculate(mode,cfg);
-  max=baseResult.max;
+  max=baseResult.max+(bone?10:0);
   if(s.crystal&&/crystal bow|faerdhinen/.test(n)&&!/basic|attuned|perfected/.test(n))max=Math.floor(max*1.15);
   if(s.dragons&&/dragon hunter crossbow/.test(n))max=Math.floor(max*1.25);
   parts=[max];avg=average(max);
   if(/dark bow/.test(n)){parts=[max,max];avg=2*average(max);}
   if(n.includes('tonalztics')){max-=Math.floor(max/4);parts=[max,max];avg=2*average(max);}
-  if(/twisted bow|venator bow|scorching bow|bone shortbow/.test(n))conditional('Base damage only; enemy-specific scaling, ricochets and burn effects excluded.');
+  if(/twisted bow|venator bow|scorching bow/.test(n))conditional('Base damage only; enemy-specific scaling, ricochets and burn effects excluded.');
   if(n.includes('chinchompa'))conditional('One target, no area-of-effect damage.');
  }else{
   style='cast';
@@ -158,8 +165,8 @@ export function compareWeapon(w,mode,s){
     else return unavailable('No verified powered-weapon damage formula.');
    }
    if(pid){baseResult=calculate(mode,{...s,spell:pid,bonus:Math.min(100,bonus),weakness:0,smoke:false,amulet:false,chaos:false,charge:false,tome:'none',multiplier:s.wilderness&&['accursed','thammaron'].includes(pid)?150:100});}
-   if(pid==='bone')conditional('Can only attack rats; ordinary 4-tick interval shown.');
-  }else if(w.type==='Salamander')return unavailable('Salamander formula and fuel are not included.');
+   
+  }else if(w.type==='Salamander')return unavailable('Magic salamander damage formula is not yet included.');
   else{
    if(!powerSpecific(w,spell))return unavailable('Selected spell requires a different weapon.');
    ticks=n==='harmonised nightmare staff'&&spell.group==='Standard spellbook'?4:n==='twinflame staff'&&spell.group==='Standard spellbook'?6:5;
@@ -176,6 +183,7 @@ export function compareWeapon(w,mode,s){
    avg=max>0?total/(max+1):0;conditional('Second hit deals 40% of the first hit, rounded down.');
   }
  }
+ if(bone)conditional('Rat-only weapon: rat damage bonus included; ordinary attack speed shown.');
  if(parts.length>1)max=parts.reduce((a,b)=>a+b,0);
  chance??=hitChance(w,mode,s,style);
  const dps=avg*chance/(ticks*.6);

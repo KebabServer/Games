@@ -1,5 +1,5 @@
-import {loadMapping,loadLatest,cachedLatest,readCache} from '../js/api.mjs';
-import {validMapping} from '../js/market.mjs';
+import {loadMapping,loadLatest,cachedLatest,readCache} from '../js/api.mjs?v=6';
+import {validMapping} from '../js/market.mjs?v=6';
 let mapping=readCache('mapping',validMapping)?.data??null;
 let latest=cachedLatest();
 let pending=null,lastAttempt=0;

@@ -1,10 +1,10 @@
-import {choicesFor,cleanSetup,rankControl,prayerLevels} from './setup-controls.mjs';
-import {itemStats,statNames} from './item-stats.mjs';
-import {priceFor,refreshPrices} from './item-prices.mjs';
-import {enemies,enemyFor,againstEnemy,attackRolls,incomingRolls} from './accuracy.mjs?v=6';
-import {slots,equipped,withGear,rankSlot,evaluateLoadout} from './loadout.mjs?v=6';
-import {MODES,SPELLS,sanitize} from './max-hit-model.mjs?v=6';
-import {COMPARE_DEFAULTS,compareWeapon,requirementText,weaponEligible} from './weapon-comparison.mjs?v=6';
+import {choicesFor,cleanSetup,rankControl,prayerLevels} from './setup-controls.mjs?v=8';
+import {itemStats,statNames} from './item-stats.mjs?v=8';
+import {priceFor,refreshPrices} from './item-prices.mjs?v=8';
+import {enemies,enemyFor,againstEnemy,attackRolls,incomingRolls} from './accuracy.mjs?v=8';
+import {slots,equipped,withGear,rankSlot,evaluateLoadout} from './loadout.mjs?v=8';
+import {MODES,SPELLS,sanitize} from './max-hit-model.mjs?v=8';
+import {COMPARE_DEFAULTS,compareWeapon,requirementText,weaponEligible} from './weapon-comparison.mjs?v=8';
 const $=id=>document.getElementById(id);
 const make=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
 const storageKey='osrs-weapon-comparison-v2',names={melee:'Melee',ranged:'Ranged',magic:'Magic'};

@@ -43,7 +43,7 @@ test('ammunition respects the weapon and tier and remembers explicit choices',()
   assert.equal(equipped('ranged',s).items.ammo.name,'Bronze arrow');
   assert.equal(rankSlot('ranged',s,'ammo',{world:'all'})[0].item.name,'Amethyst arrow');
   assert.equal(rankSlot('ranged',{...s,ammoTier:'rune'},'ammo')[0].item.name,'Rune arrow');
-  assert.equal(equipped('ranged',{...s,items:{weapon:9185,ammo:882}}).items.ammo.name,'Runite bolts');
+  assert.equal(equipped('ranged',{...s,items:{weapon:9185,ammo:882}}).items.ammo.name,'Onyx bolts');
 });
 test('F2P and usable filters apply to armour',()=>{
  const rows=rankSlot('melee',COMPARE_DEFAULTS.melee,'body',{world:'f2p',usable:true});
@@ -166,4 +166,61 @@ test('hover stats include known strength, attack and defence bonuses',()=>{
   assert.deepEqual(itemStats(items.weapon).slice(0,5),[7,45,-2,0,0]);
   assert.deepEqual(itemStats(items.shield).slice(5,10),[25,24,23,-2,-3]);
   assert.equal(itemStats(items.shield)[10],6);
+});
+
+import {CATALOG,ammoChoices} from '../osrs/max-hit/weapon-comparison.mjs';
+import {equipment} from '../osrs/max-hit/gear-catalog.mjs';
+
+test('zero-bonus fast weapons and unarmed combat appear in the normal list',()=>{
+ const s={...COMPARE_DEFAULTS.melee,level:99,attack:99};
+ const rows=rankSlot('melee',s,'weapon',{world:'f2p'});
+ for(const id of [0,23360,24219])assert.ok(rows.some(r=>r.item.id===id&&r.dps>0));
+ assert.equal(rows.find(r=>r.item.id===23360).result.ticks,3);
+ assert.equal(equipped('melee',{...s,items:{weapon:0}}).items.weapon.name,'Unarmed');
+});
+test('projectiles are ranked with the right compatibility and tier limits',()=>{
+ const choices=id=>ammoChoices(CATALOG.find(w=>w.id===id)).map(a=>a.id);
+ assert.deepEqual(choices(9705),[9706]); // training shortbow
+ assert.ok(choices(4827).includes(4803)); // comp ogre bow, rune brutal
+ assert.ok(!choices(2883).includes(4803));
+ assert.ok(choices(9183).includes(9242)); // ruby bolts (e)
+ assert.ok(!choices(9183).includes(9245)); // onyx bolts (e) require rune+ crossbows
+ assert.ok(choices(9185).includes(21316)); // amethyst broad bolts
+ assert.ok(choices(21902).includes(21944)); // diamond dragon bolts
+ assert.ok(choices(34681).includes(34684)); // ascension bolts
+ assert.deepEqual(choices(10148),[10145]); // black salamander fuel
+ assert.ok(choices(10284).includes(21326)); // magic comp bow
+ assert.ok(choices(12926).includes(11230)); // dragon darts
+ assert.ok(!choices(31575).includes(11230)); // camphor blowpipe cap
+ assert.ok(!choices(861).includes(22227)); // Barbarian Assault-only arrows
+ const s={...COMPARE_DEFAULTS.ranged,level:99,items:{weapon:9183,ammo:9242}};
+ assert.equal(equipped('ranged',s).items.ammo.name,'Ruby bolts (e)');
+ assert.equal(rankSlot('ranged',s,'ammo').find(r=>r.item.id===9242).delta,0);
+});
+test('rat weapons are normal equipment but have no damage on the crab',()=>{
+ for(const [mode,id] of [['melee',28792],['ranged',28794],['magic',28796]]){
+  const s={...COMPARE_DEFAULTS[mode],level:99,attack:99,items:{weapon:id}};
+  assert.ok(rankSlot(mode,s,'weapon').some(r=>r.item.id===id));
+  assert.equal(evaluateLoadout(mode,s).dps,null);
+  assert.ok(evaluateLoadout(mode,{...s,enemy:'rat'}).dps>0);
+ }
+});
+test('distinct armour variants have stats and activity gear is filtered',()=>{
+ const s={...COMPARE_DEFAULTS.melee,level:99,attack:99,defence:99};
+ const shields=rankSlot('melee',s,'shield');
+ const charged=shields.find(r=>r.item.id===11283),uncharged=shields.find(r=>r.item.id===11284);
+ assert.ok(charged&&uncharged);
+ assert.ok(itemStats(charged.item)[5]>itemStats(uncharged.item)[5]);
+ for(const row of rankSlot('melee',s,'head'))assert.ok(!row.item.restricted);
+ assert.ok(rankSlot('melee',s,'head',{restricted:true}).some(r=>r.item.restricted));
+ const normal={...s,items:{head:11665,body:13072,legs:13073,hands:8842}};
+ const ornament={...s,items:{head:26477,body:26469,legs:26471,hands:26467}};
+ assert.equal(withGear('melee',normal,equipped('melee',normal).items).set,'void');
+ assert.equal(withGear('melee',ornament,equipped('melee',ornament).items).set,'void');
+ assert.ok(equipment.neck.some(r=>r[1]==='Amulet of torture (or)'));
+});
+test('every normal non-rat ranged weapon has a damage calculation',()=>{
+ const s={...COMPARE_DEFAULTS.ranged,level:99,attack:99,enemy:'rat'};
+ for(const w of CATALOG.filter(w=>!w.restricted&&w.modes.includes('ranged')))
+  assert.ok(Number.isFinite(compareWeapon(w,'ranged',s).dps),w.name);
 });
