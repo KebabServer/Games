@@ -1,12 +1,12 @@
-import {choicesFor,cleanSetup,rankControl,prayerLevels} from './setup-controls.mjs?v=9';
-import {itemStats,statNames} from './item-stats.mjs?v=9';
-import {priceFor,refreshPrices} from './item-prices.mjs?v=9';
-import {enemies,enemyFor,againstEnemy,attackRolls,incomingRolls} from './accuracy.mjs?v=9';
-import {slotsFor,equipped,withGear,rankSlot,evaluateLoadout,previewSetBonuses,currentSetBonus} from './loadout.mjs?v=9';
-import {MODES,SPELLS,sanitize} from './max-hit-model.mjs?v=9';
-import {COMPARE_DEFAULTS,compareWeapon,requirementText,weaponEligible} from './weapon-comparison.mjs?v=9';
-import {itemWikiUrl} from './item-links.mjs?v=11';
-import {defaultFilters,loadPresets,writePresets,makePreset,restorePreset} from './presets.mjs?v=9';
+import {choicesFor,cleanSetup,rankControl,prayerLevels} from './setup-controls.mjs?v=12';
+import {itemStats,statNames} from './item-stats.mjs?v=12';
+import {priceFor,refreshPrices} from './item-prices.mjs?v=12';
+import {enemies,enemyFor,againstEnemy,attackRolls,incomingRolls} from './accuracy.mjs?v=12';
+import {slotsFor,equipped,withGear,rankSlot,evaluateLoadout,previewSetBonuses,currentSetBonus} from './loadout.mjs?v=12';
+import {MODES,SPELLS,sanitize} from './max-hit-model.mjs?v=12';
+import {COMPARE_DEFAULTS,compareWeapon,requirementText,weaponEligible} from './weapon-comparison.mjs?v=12';
+import {itemWikiUrl} from './item-links.mjs?v=12';
+import {BUILTIN_PRESETS,defaultFilters,loadPresets,writePresets,makePreset,restorePreset} from './presets.mjs?v=12';
 const $=id=>document.getElementById(id);
 const make=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
 const storageKey='osrs-weapon-comparison-v2',names={melee:'Melee',ranged:'Ranged',magic:'Magic'};
@@ -28,6 +28,7 @@ const sel=(key,label,options,help='',wide=false)=>({key,label,options,help,wide,
 function fieldsFor(m,s){
  const stat=m==='melee'?'Strength':m==='ranged'?'Ranged':'Magic';
  const main=[num('level',stat,1,99),num('attack','Attack',1,99),num('defence','Defence',1,99)];
+ if(m==='melee'&&/^dharok's greataxe/i.test(equipped(m,s).items.weapon.name))main.push(num('maxHp','Max HP',10,99),num('currentHp','Current HP',1,s.maxHp));
  if(m==='ranged')main.push(num('strength','Strength',1,99));
  main.push(sel('enemy','Enemy',Object.entries(enemies).map(([id,e])=>[id,e.name])));
  if(m==='magic')main.push(sel('spell','Spell',SPELLS.filter(x=>x.group!=='Powered staves').map(x=>[x.id,x.name+' · Lv '+x.level,x.group])));
@@ -59,7 +60,11 @@ function drawFields(){
    let value=input.value;
    if(field.type==='number'){const ok=value.trim()!==''&&input.validity.valid;input.setAttribute('aria-invalid',String(!ok));$('validation').hidden=ok;if(!ok)return;value=Number(value);}
    if(field.key==='size')value=Number(value);
-   setups[mode]={...setups[mode],[field.key]:value};
+   if(field.key==='maxHp'){
+    const old=setups[mode],hp=old.currentHp===old.maxHp?value:Math.min(old.currentHp,value);
+    setups[mode]={...old,maxHp:value,currentHp:hp,hpConfigured:true};
+    const current=$('field-currentHp');if(current){current.max=String(value);current.value=String(hp);}
+   }else setups[mode]={...setups[mode],[field.key]:value};
    if(['spell','enemy'].includes(field.key)){drawFields();$('field-'+field.key)?.focus()}
    save();render();
   });
@@ -181,7 +186,7 @@ function showTooltip(anchor,row,selected,slot,current,items){
  }
  const values=itemStats(item),previous=itemStats(selected);
  for(let i=0;i<statNames.length;i++)stat(statNames[i],values[i],Math.round((values[i]-previous[i])*10)/10,i===12?1:0);
- if(slot==='weapon')stat('Attack ticks',result.ticks,result.ticks-current.ticks,0,true);
+ if(slot==='weapon')stat('Attack ticks',result.ticks,result.ticks-current.ticks,Number.isInteger(result.ticks)&&Number.isInteger(current.ticks)?0:2,true);
  const outcome=make('div',null,'tooltip-outcome');
  function metric(name,value,delta,precision,invert=false){
   const line=make('div');
@@ -248,14 +253,15 @@ const presetSelect=$('preset-select'),presetForm=$('preset-form'),deleteSelect=$
 const presetStatus=msg=>{$('preset-status').textContent=msg};
 try{presets=loadPresets(localStorage)}catch{}
 function drawPresets(){
- const fill=(select,label)=>{
-  const placeholder=make('option',label);placeholder.value='';
-  select.replaceChildren(placeholder,...presets.map(p=>{const option=make('option',p.name+' · '+names[p.mode]);option.value=p.id;return option}));
-  select.value='';
- };
- fill(presetSelect,'Load preset');fill(deleteSelect,'Choose preset');
- presetSelect.disabled=!presets.length;
- presetSelect.title=presets.length?'Load a saved preset':'Save a preset first';
+ const option=(p,personal=false)=>{const o=make('option',p.name+(personal?' · '+names[p.mode]:''));o.value=p.id;return o};
+ const placeholder=label=>{const o=make('option',label);o.value='';return o};
+ const builtins=make('optgroup');builtins.label='Gemstone Crab · level 80';builtins.append(...BUILTIN_PRESETS.map(p=>option(p)));
+ presetSelect.replaceChildren(placeholder('Load preset'),builtins);
+ if(presets.length){const personal=make('optgroup');personal.label='My presets';personal.append(...presets.map(p=>option(p,true)));presetSelect.append(personal)}
+ deleteSelect.replaceChildren(placeholder('Choose preset'),...presets.map(p=>option(p,true)));
+ presetSelect.value='';deleteSelect.value='';
+ presetSelect.disabled=false;
+ presetSelect.title='Load a built-in or saved preset';
  $('preset-manage').hidden=!presets.length;
  $('delete-preset').disabled=true;
 }
@@ -276,7 +282,7 @@ presetForm.onsubmit=e=>{
  }catch(error){presetStatus(error?.message||'Could not save this preset.');}
 };
 presetSelect.onchange=()=>{
- const p=presets.find(p=>p.id===presetSelect.value);presetSelect.value='';if(!p)return;
+ const p=[...BUILTIN_PRESETS,...presets].find(p=>p.id===presetSelect.value);presetSelect.value='';if(!p)return;
  try{setups[p.mode]=restorePreset(p);filters[p.mode]=defaultFilters();slotQueries[p.mode]={};closePresetForm();switchMode(p.mode);presetStatus('Loaded “'+p.name+'”.');}catch{presetStatus('Could not load this preset.');}
 };
 $('delete-preset').onclick=()=>{
@@ -301,7 +307,7 @@ function drawSetBonuses(){
    const metrics=make('div',null,'set-bonus-metrics');
    const passive=make('span','Bonus: '+(row.passiveDelta==null?'—':deltaText(row.passiveDelta)+' DPS'),tone(row.passiveDelta));
    const full=make('span',row.result.dps==null?'Full set: unavailable':'Full set: '+row.result.dps.toFixed(3)+' DPS ('+deltaText(row.loadoutDelta)+')',tone(row.loadoutDelta));
-   metrics.append(passive,full);card.append(metrics,make('span','With '+row.weapon+(row.eligible?'':' · some skill requirements unmet'),'note'));
+   metrics.append(passive,full);card.append(metrics,make('span','With '+row.weapon+(row.id==='dharok'?' · '+setups[mode].currentHp+'/'+setups[mode].maxHp+' HP':'')+(row.eligible?'':' · some skill requirements unmet'),'note'));
   }else card.append(make('span','Effect not simulated in DPS rankings.','note'));
   setPopup.append(card);
  }
@@ -355,6 +361,7 @@ function slotList(slot,label,items){
   const setup=setups[mode];
   setup.items={...setup.items,[slot]:id};
   slotQueries[mode][slot]='';
+  if(mode==='melee'&&slot==='weapon')drawFields();
   save();render();
   document.querySelector('[data-slot="'+slot+'"] h3')?.focus({preventScroll:true});
  }

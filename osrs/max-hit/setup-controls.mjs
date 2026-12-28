@@ -1,5 +1,5 @@
-import {BOOSTS,PRAYERS,STYLES} from './max-hit-model.mjs?v=9';
-import {COMPARE_DEFAULTS} from './weapon-comparison.mjs?v=9';
+import {BOOSTS,PRAYERS,STYLES} from './max-hit-model.mjs?v=12';
+import {COMPARE_DEFAULTS} from './weapon-comparison.mjs?v=12';
 
 const boost=(level,pct,flat)=>Math.sign(pct)*Math.floor(level*Math.abs(pct)/100)+flat;
 // A single selected boost represents one potion/effect. Combined potions explicitly boost each applicable skill.
@@ -56,6 +56,13 @@ export function cleanSetup(mode,raw={}){
  if(potions[mode].some(([id])=>id===legacy))s.potion=legacy;
  if(!choicesFor(mode,'prayer').some(([id])=>id===s.prayer))s.prayer='none';
  if(!choicesFor(mode,'style').some(([id])=>id===s.style))s.style=mode==='melee'?'best':mode==='ranged'?'rapid':'cast';
+ if(mode==='melee'){
+  const validHp=Number.isInteger(raw.maxHp)&&raw.maxHp>=10&&raw.maxHp<=99;
+  s.maxHp=validHp?raw.maxHp:10;
+  // Earlier versions stored hidden 99/1 defaults; don't silently activate low-HP combat.
+  s.currentHp=raw.hpConfigured===true&&Number.isInteger(raw.currentHp)?Math.max(1,Math.min(s.maxHp,raw.currentHp)):s.maxHp;
+  s.hpConfigured=true;
+ }
  if(mode==='ranged'&&!Number.isInteger(s.strength))s.strength=1;
  return s;
 }

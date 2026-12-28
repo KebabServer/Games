@@ -1,10 +1,10 @@
-import {applyPotion} from './setup-controls.mjs?v=9';
-import {ammoRequirements} from './item-stats.mjs?v=9';
-import {spellById} from './max-hit-model.mjs?v=9';
-import {attackBonuses} from './attack-bonuses.mjs?v=9';
-import {equipment} from './gear-catalog.mjs?v=9';
-import {SET_BONUSES,baseName,crystalBow,crystalBonuses} from './set-bonuses.mjs?v=9';
-import {CATALOG, ammoChoices, compareWeapon, weaponEligible} from './weapon-comparison.mjs?v=9';
+import {applyPotion} from './setup-controls.mjs?v=12';
+import {ammoRequirements} from './item-stats.mjs?v=12';
+import {spellById} from './max-hit-model.mjs?v=12';
+import {attackBonuses} from './attack-bonuses.mjs?v=12';
+import {equipment} from './gear-catalog.mjs?v=12';
+import {SET_BONUSES,baseName,crystalBow,crystalBonuses,meleeSetEffects} from './set-bonuses.mjs?v=12';
+import {CATALOG, ammoChoices, compareWeapon, weaponEligible} from './weapon-comparison.mjs?v=12';
 
 export const slots = {
   weapon:'Weapon', shield:'Offhand', ammo:'Ammo', head:'Head', cape:'Cape',
@@ -59,7 +59,8 @@ export function withGear(mode, setup, items, {withoutSetBonuses=false}={}) {
     if(!withoutSetBonuses)s.virtus = Math.max(s.virtus,armour.filter(i=>/virtus /i.test(i.name)).length);
   }
   if (mode==='ranged'&&!withoutSetBonuses) {const c=crystalBonuses(items);s.crystalAccuracy=c.accuracy;s.crystalDamage=c.damage;s.crystal=c.accuracy===30;}
-  if(withoutSetBonuses){s.set='none';s.void=false;s.voidAccuracy=false;s.virtus=0;s.crystal=false;s.crystalAccuracy=0;s.crystalDamage=0;}
+  if(mode==='melee'&&!withoutSetBonuses)Object.assign(s,meleeSetEffects(items));
+  if(withoutSetBonuses){s.obsidian=s.berserkerNecklace=s.dharok=s.bloodMoon=false;s.set='none';s.void=false;s.voidAccuracy=false;s.virtus=0;s.crystal=false;s.crystalAccuracy=0;s.crystalDamage=0;}
   return s;
 }
 
@@ -103,7 +104,13 @@ export function previewSetBonuses(mode,setup){
 
 export function currentSetBonus(mode,setup){
  const {items}=equipped(mode,setup),s=withGear(mode,setup,items),effects=[];
- if(mode==='melee'&&s.set==='void')effects.push('Void melee');
+ if(mode==='melee'){
+  if(s.set==='void')effects.push('Void melee');
+  if(s.obsidian)effects.push('Obsidian: +10% accuracy / base damage');
+  if(s.berserkerNecklace)effects.push('Berserker necklace: +20% damage');
+  if(s.dharok)effects.push('Dharok’s: '+s.currentHp+'/'+s.maxHp+' HP');
+  if(s.bloodMoon)effects.push('Blood Moon: faster attack cycle');
+ }
  if(mode==='ranged'){
   if(s.set==='void'||s.set==='elite')effects.push(s.set==='elite'?'Elite Void ranged':'Void ranged');
   if(s.crystalAccuracy&&crystalBow(items.weapon))effects.push('Crystal: +'+s.crystalAccuracy+'% accuracy / +'+s.crystalDamage+'% damage');

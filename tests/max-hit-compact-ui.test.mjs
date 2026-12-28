@@ -51,7 +51,9 @@ test('item context menu and compact preset controls preserve the loadout',async(
  for(const id of ['preset-form','set-bonus-popup','item-tooltip','item-context-menu'])$(id).hidden=true;
  await import('../osrs/max-hit/max-hit-ui.mjs');
  const selector=$('preset-select');
- assert.equal(selector.disabled,true);assert.equal(selector.children[0].textContent,'Load preset');
+ assert.equal(selector.disabled,false);assert.equal(selector.children[0].textContent,'Load preset');
+ assert.equal(selector.children[1].label,'Gemstone Crab · level 80');assert.equal(selector.children[1].children.length,8);
+ assert.equal($('preset-manage').hidden,true);
  assert.equal(worlds[0]['aria-pressed'],'true');assert.equal($('matchup').children.length,2);
  const original=$('loadout-result').textContent;
  // Right-clicking an equipped item or alternative must reveal the correct Wiki link
@@ -75,16 +77,24 @@ test('item context menu and compact preset controls preserve the loadout',async(
  assert.equal($('loadout-result').textContent,original);
  $('save-preset').onclick();$('preset-name').value='Melee smoke';$('preset-form').onsubmit({preventDefault(){}});
  assert.equal(selector.disabled,false);assert.equal(selector.value,'');assert.equal($('preset-form').hidden,true);
- const id=selector.children[1].value;
+ const id=selector.children[2].children[0].value;
  modes[1].onclick();assert.equal(modes[1]['aria-pressed'],'true');
  selector.value=id;selector.onchange();assert.equal(modes[0]['aria-pressed'],'true');
  assert.equal($('loadout-result').textContent,original);assert.equal(selector.value,'');
+ // The built-ins are selectable across tabs, but aren't saved as personal presets.
+ selector.value='builtin:crab:dharok';selector.onchange();
+ const built=JSON.parse(storage.get('osrs-weapon-comparison-v2')).setups.melee;
+ assert.equal(built.currentHp,1);assert.equal(built.maxHp,80);assert.equal(built.items.weapon,4718);
+ assert.ok($('fields').children.some(w=>w.children[1].id==='field-currentHp'));
+ assert.equal(JSON.parse(storage.get('osrs-max-hit-presets-v1')).length,1);
+ selector.value='builtin:crab:blood';selector.onchange();
+ assert.ok(!$('fields').children.some(w=>w.children[1].id==='field-currentHp'));
  $('reset').onclick();assert.notEqual($('loadout-result').textContent,original);
  selector.value=id;selector.onchange();assert.equal($('loadout-result').textContent,original);
  // The saved preset can still be managed without a permanent separate Delete control.
  $('save-preset').onclick();assert.equal($('preset-manage').hidden,false);
  $('preset-delete-select').value=id;$('preset-delete-select').onchange();assert.equal($('delete-preset').disabled,false);
- $('delete-preset').onclick();assert.equal(selector.disabled,true);
+ $('delete-preset').onclick();assert.equal(selector.disabled,false);assert.equal(selector.children[1].children.length,8);
  assert.equal($('preset-manage').hidden,true);assert.equal($('loadout-result').textContent,original);
  assert.deepEqual(JSON.parse(storage.get('osrs-max-hit-presets-v1')),[]);
 });

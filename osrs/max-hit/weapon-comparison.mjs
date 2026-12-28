@@ -1,7 +1,7 @@
-import {crystalBow} from './set-bonuses.mjs?v=9';
-import {againstEnemy,hitChance,enemyFor} from './accuracy.mjs?v=9';
-import {CATALOG,AMMO,AMMO_GROUPS} from './weapon-catalog.mjs?v=9';
-import {DEFAULTS,calculate,spellById,boostedLevel} from './max-hit-model.mjs?v=9';
+import {crystalBow} from './set-bonuses.mjs?v=12';
+import {againstEnemy,hitChance,enemyFor} from './accuracy.mjs?v=12';
+import {CATALOG,AMMO,AMMO_GROUPS} from './weapon-catalog.mjs?v=12';
+import {DEFAULTS,calculate,spellById,boostedLevel} from './max-hit-model.mjs?v=12';
 export {CATALOG};
 const low=/^(bronze|iron|steel|black|white|mithril|adamant|blurite|oak|willow|maple|training|wooden|ironwood|camphor)\b/i;
 const maxreq=w=>Math.max(0,...Object.values(w.req).filter(Number.isFinite));
@@ -82,6 +82,13 @@ function average(max,min=0){
  if(min>0)return (max+min)/2;
  return max/2+1/(max+1);
 }
+// Damage rolls are uniform, and successful zero rolls become one damage.
+function scaledAverage(max,numerator,denominator){
+ if(max<=0)return 0;
+ let total=0;
+ for(let hit=0;hit<=max;hit++)total+=Math.max(1,Math.floor(hit*numerator/denominator));
+ return total/(max+1);
+}
 function powerSpecific(w,spell){
  const n=w.name.toLowerCase();
  if(spell.id==='iban')return /^iban's staff/.test(n);
@@ -120,16 +127,35 @@ export function compareWeapon(w,mode,s){
   chance=hitChance(w,mode,s,style);
   ticks=n==='obligator'&&style==='aggressive'?3:w.ticks;
   bonus=gear+w.s;
-  const effect=n.includes("osmumten's fang")?'fang':s.dragons&&n.includes('dragon hunter lance')?'dhl':s.wilderness&&/chainmace/.test(n)?'chainmace':'none';
+  const effect=s.dharok?'dharok':n.includes("osmumten's fang")?'fang':s.dragons&&n.includes('dragon hunter lance')?'dhl':s.wilderness&&/chainmace/.test(n)?'chainmace':'none';
   const cfg={...s,bonus:Math.max(-64,Math.min(500,bonus)),style,effect};
   baseResult=calculate(mode,cfg);max=baseResult.max+(bone?10:0);parts=[max];avg=average(max);
+  if(s.dharok){
+   const raw=calculate(mode,{...cfg,effect:'none'}).max;
+   const maxHp=s.maxHp??99,hp=Math.min(s.currentHp??maxHp,maxHp);
+   avg=scaledAverage(raw,10000+(maxHp-hp)*maxHp,10000);
+   conditional('Dharok’s damage scales with missing Hitpoints ('+hp+'/'+maxHp+' HP).');
+  }
+  if(s.obsidian){
+   const base=baseResult.rows.find(r=>r[0]==='Base max hit')?.[1]??max;
+   max+=Math.floor(base/10);parts=[max];avg=average(max);
+  }
+  if(s.berserkerNecklace){
+   avg=scaledAverage(max,6,5);max=Math.floor(max*6/5);parts=[max];
+   conditional('Berserker necklace adds 20% to obsidian weapon damage rolls.');
+  }
   if(effect==='fang'){
    const raw=calculate(mode,{...cfg,effect:'none'}).max;
    avg=average(max,Math.floor(raw*.15));conditional('Fang damage range; accuracy advantage not included in this estimate.');
   }
   if(/scythe of vitur/.test(n)){parts=[max,...(s.size>=2?[Math.floor(max/2)]:[]),...(s.size>=3?[Math.floor(max/4)]:[])];avg=parts.reduce((a,x)=>a+average(x),0);conditional('Scythe hit count based on target size.')}
   if(/dual macuahuitl|sulphur blades|glacial temotli|earthbound tecpatl|torag's hammers/.test(n)){parts=[Math.floor(max/2),Math.ceil(max/2)];avg=parts.reduce((a,x)=>a+average(x),0);if(n.includes('dual macuahuitl'))conditional('Second hit requires first hit to land; estimated accordingly.');if(n.includes('dual macuahuitl'))avg=average(parts[0])+chance*average(parts[1]);}
-  if(/soulreaper|keris|dharok|bulwark|arclight|emberlight|darklight|silverlight|blisterwood|colossal blade|leaf-bladed battleaxe|inquisitor/.test(n))conditional('Base stats; conditional weapon / full-set effects not included.');
+  if(s.bloodMoon){
+   // The second hitsplat requires the first to land. Either successful hit can proc Bloodrager.
+   ticks-=chance*.33+chance*chance*.33*.67;
+   conditional('Bloodrager: average '+ticks.toFixed(2)+' ticks per attack.');
+  }
+  if(/soulreaper|keris|bulwark|arclight|emberlight|darklight|silverlight|blisterwood|colossal blade|leaf-bladed battleaxe|inquisitor/.test(n))conditional('Base stats; conditional weapon / full-set effects not included.');
  }else if(mode==='ranged'){
   style=s.style==='rapid'&&(!w.styles.length||w.styles.includes('rapid'))?'rapid':s.style==='accurate'?'accurate':s.style==='longrange'?'longrange':'accurate';
   ticks=Math.max(1,w.ticks-(style==='rapid'?1:0));

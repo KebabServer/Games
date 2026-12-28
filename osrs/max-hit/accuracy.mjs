@@ -1,6 +1,6 @@
-import {crystalBow} from './set-bonuses.mjs?v=9';
-import {defenceBonuses} from './defence-bonuses.mjs?v=9';
-import {boostedLevel,spellById} from './max-hit-model.mjs?v=9';
+import {crystalBow} from './set-bonuses.mjs?v=12';
+import {defenceBonuses} from './defence-bonuses.mjs?v=12';
+import {boostedLevel,spellById} from './max-hit-model.mjs?v=12';
 
 // OSRS Wiki contributors (CC BY-SA 3.0), weirdgloop/osrs-dps-calc cdn/json/monsters.json.
 // Defence bonuses follow the weapon catalogue order: stab, slash, crush, ranged, magic.
@@ -49,10 +49,12 @@ export function attackRolls(w,mode,s,style){
   if(mode==='magic'&&(s.voidAccuracy||s.void))effective=scale(effective,145);
   if(mode==='magic'&&/tumeken's shadow/i.test(w.name))bonus*=s.toa?4:3;
   let attack=effective*Math.max(0,bonus+64);
+  const baseAttack=attack;
   if(s.target==='slayer'||s.target==='salve')attack=mode==='magic'?scale(attack,115):Math.floor(attack*7/6);
   if(s.target==='salve-e')attack=scale(attack,120);
   if(mode==='magic'&&!w.type.startsWith('Powered')&&spellById(s.spell).element)attack=scale(attack,100+s.weakness);
   if(mode==='ranged'&&crystalBow(w))attack=scale(attack,100+(s.crystalAccuracy??(s.crystal?30:0)));
+  if(mode==='melee'&&s.obsidian)attack+=Math.floor(baseAttack/10);
   const defence=((mode==='magic'?enemy.magic:enemy.def)+9)*(64+enemy.bonuses[index]);
   return {type:types[index],level,bonus,attack,defence,chance:rollChance(attack,defence),
     defenceLevel:mode==='magic'?enemy.magic:enemy.def,defenceBonus:enemy.bonuses[index]};

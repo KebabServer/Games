@@ -5,10 +5,10 @@ const row=(id,name,description,gear,modeled=false,extra={})=>({id,name,descripti
 export const SET_BONUSES={
  melee:[
   row('void','Void melee','Raises effective melee Attack and Strength by 10%. Elite armour has the same combat effect.',voidGear(11665,false),true),
-  row('obsidian','Obsidian','Full armour with an obsidian melee weapon: +10% accuracy and +10% damage. The Berserker necklace is a separate bonus.',armour(21298,21301,21304)),
+  row('obsidian','Obsidian','Full armour with an obsidian melee weapon: +10% accuracy and base damage. Berserker necklace separately adds 20% to damage rolls.',{...armour(21298,21301,21304),weapon:6523,neck:11128},true),
   row('inquisitor','Inquisitor’s','Crush attacks: helm +0.5%, body +1%, legs +1% to accuracy and damage (2.5% combined).',armour(24419,24420,24421)),
-  row('dharok','Dharok’s','Full armour and greataxe: damage increases with lost Hitpoints, by (missing HP × max HP) / 100 percent.',{...armour(4716,4720,4722),weapon:4718}),
-  row('blood','Blood Moon','With dual macuahuitl, each successful hit has a 33% chance to shorten the attack cycle by one tick; 55.11% if both hits land.',{...armour(29028,29022,29025),weapon:28997}),
+  row('dharok','Dharok’s','Full armour and greataxe: damage increases with lost Hitpoints, by (missing HP × max HP) / 100 percent.',{...armour(4716,4720,4722),weapon:4718},true),
+  row('blood','Blood Moon','With dual macuahuitl, each successful hit has a 33% chance to shorten the attack cycle by one tick; 55.11% if both hits land.',{...armour(29028,29022,29025),weapon:28997},true),
   row('guthan','Guthan’s','Full set and warspear: 25% chance on a successful attack to heal for the damage dealt; no direct DPS bonus.',{...armour(4724,4728,4730),weapon:4726}),
   row('verac','Verac’s','Full armour and flail: 25% chance of a guaranteed hit through defence and protection prayers, with 1 extra damage against monsters.',{...armour(4753,4757,4759),weapon:4755}),
   row('justiciar','Justiciar','Full armour reduces eligible incoming PvM damage by matching defence bonus / 30 percent (minimum 1 damage prevented). No outgoing DPS bonus.',armour(22326,22327,22328)),
@@ -36,4 +36,17 @@ export function crystalBonuses(items){
  const parts=[['head','helm',5],['body','body',15],['legs','legs',10]];
  const accuracy=parts.reduce((sum,[slot,name,pct])=>sum+(items[slot]?.version==='Active'&&baseName(items[slot]).startsWith('crystal '+name)&&!items[slot].restricted?pct:0),0);
  return {accuracy,damage:accuracy/2};
+}
+
+export function meleeSetEffects(items){
+ const w=baseName(items.weapon).replace(/ \(t\)$/,'');
+ const obsidianWeapon=/^(toktz-xil-ak|tzhaar-ket-om|tzhaar-ket-em|toktz-xil-ek)$/.test(w);
+ const worn=(slot,name)=>baseName(items[slot])===name&&!['0','Broken'].includes(items[slot]?.version);
+ const full=(head,body,legs)=>worn('head',head)&&worn('body',body)&&worn('legs',legs);
+ return {
+  obsidian:obsidianWeapon&&full('obsidian helmet','obsidian platebody','obsidian platelegs'),
+  berserkerNecklace:obsidianWeapon&&baseName(items.neck)==='berserker necklace',
+  dharok:w==="dharok's greataxe"&&full("dharok's helm","dharok's platebody","dharok's platelegs"),
+  bloodMoon:w==='dual macuahuitl'&&full('blood moon helm','blood moon chestplate','blood moon tassets')
+ };
 }
