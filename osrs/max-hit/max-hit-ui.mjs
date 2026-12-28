@@ -21,7 +21,7 @@ try{
   if(prev){if(MODES.includes(prev.mode))mode=prev.mode;for(const m of MODES){const old=sanitize(m,prev.setups?.[m]);setups[m]=cleanSetup(m,old);}}
  }
 }catch{}
-function save(){try{localStorage.setItem(storageKey,JSON.stringify({mode,setups,filters}));$('storage-status').textContent='Each style is saved in this browser. Availability defaults to All.'}catch{$('storage-status').textContent='Browser storage unavailable. Settings are temporary.'}}
+function save(){$('preset-status').textContent='';try{localStorage.setItem(storageKey,JSON.stringify({mode,setups,filters}));$('storage-status').textContent=''}catch{$('storage-status').textContent='Browser storage unavailable. Settings are temporary.'}}
 const num=(key,label,min,max,help='',step=1)=>({key,label,min,max,step,help,type:'number'});
 const sel=(key,label,options,help='',wide=false)=>({key,label,options,help,wide,type:'select'});
 function fieldsFor(m,s){
@@ -209,19 +209,22 @@ function attachTooltip(btn,row,selected,slot,current,items){
 
 // Named presets are independent of the automatically remembered per-tab setups.
 let presets=[];
-const presetSelect=$('preset-select'),presetForm=$('preset-form');
+const presetSelect=$('preset-select'),presetForm=$('preset-form'),deleteSelect=$('preset-delete-select');
 const presetStatus=msg=>{$('preset-status').textContent=msg};
 try{presets=loadPresets(localStorage)}catch{}
-function drawPresets(selected=presetSelect.value){
- const placeholder=make('option',presets.length?'Choose a preset':'No saved presets');placeholder.value='';
- presetSelect.replaceChildren(placeholder,...presets.map(p=>{const option=make('option',p.name+' · '+names[p.mode]);option.value=p.id;return option}));
- presetSelect.value=presets.some(p=>p.id===selected)?selected:'';
- syncPresetButtons();
+function drawPresets(){
+ const fill=(select,label)=>{
+  const placeholder=make('option',label);placeholder.value='';
+  select.replaceChildren(placeholder,...presets.map(p=>{const option=make('option',p.name+' · '+names[p.mode]);option.value=p.id;return option}));
+  select.value='';
+ };
+ fill(presetSelect,'Load preset');fill(deleteSelect,'Choose preset');
+ presetSelect.disabled=!presets.length;
+ presetSelect.title=presets.length?'Load a saved preset':'Save a preset first';
+ $('preset-manage').hidden=!presets.length;
+ $('delete-preset').disabled=true;
 }
-function syncPresetButtons(){
- const selected=presets.some(p=>p.id===presetSelect.value);
- $('load-preset').disabled=!selected;$('delete-preset').disabled=!selected;
-}
+deleteSelect.onchange=()=>{$('delete-preset').disabled=!presets.some(p=>p.id===deleteSelect.value);};
 function closePresetForm(){presetForm.hidden=true;$('save-preset').setAttribute('aria-expanded','false');}
 $('save-preset').onclick=()=>{
  if(!presetForm.hidden){closePresetForm();return;}
@@ -234,19 +237,18 @@ presetForm.onsubmit=e=>{
  try{
   const p=makePreset(mode,$('preset-name').value,setups[mode],presets);
   const next=[...presets,p];writePresets(localStorage,next);presets=next;
-  closePresetForm();drawPresets(p.id);presetStatus('Saved “'+p.name+'” to this browser.');$('save-preset').focus();
+  closePresetForm();drawPresets();presetStatus('Saved “'+p.name+'” to this browser.');$('save-preset').focus();
  }catch(error){presetStatus(error?.message||'Could not save this preset.');}
 };
-presetSelect.onchange=syncPresetButtons;
-$('load-preset').onclick=()=>{
- const p=presets.find(p=>p.id===presetSelect.value);if(!p)return;
+presetSelect.onchange=()=>{
+ const p=presets.find(p=>p.id===presetSelect.value);presetSelect.value='';if(!p)return;
  try{setups[p.mode]=restorePreset(p);filters[p.mode]=defaultFilters();slotQueries[p.mode]={};closePresetForm();switchMode(p.mode);presetStatus('Loaded “'+p.name+'”.');}catch{presetStatus('Could not load this preset.');}
 };
 $('delete-preset').onclick=()=>{
- const p=presets.find(p=>p.id===presetSelect.value);if(!p)return;
- try{const next=presets.filter(item=>item.id!==p.id);writePresets(localStorage,next);presets=next;drawPresets('');presetStatus('Deleted “'+p.name+'”. The equipped loadout is unchanged.');}catch{presetStatus('Could not delete the preset.');}
+ const p=presets.find(p=>p.id===deleteSelect.value);if(!p)return;
+ try{const next=presets.filter(item=>item.id!==p.id);writePresets(localStorage,next);presets=next;drawPresets();presetStatus('Deleted “'+p.name+'”. The equipped loadout is unchanged.');}catch{presetStatus('Could not delete the preset.');}
 };
-drawPresets('');
+drawPresets();
 
 // The popup is hoverable and can be pinned with a click, including on touch screens.
 const setAnchor=$('set-bonus-anchor'),setButton=$('set-bonus-button'),setPopup=$('set-bonus-popup');
@@ -371,6 +373,7 @@ function render(){
  drawEquipment(s,items);
 }
 function switchMode(next){
+ if(next!==mode)closePresetForm();
  mode=next;closeSetBonuses();$('validation').hidden=true;
  for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
  for(const b of document.querySelectorAll('[data-world]'))b.setAttribute('aria-pressed',String(b.dataset.world===filters[mode].world));

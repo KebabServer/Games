@@ -1,0 +1,59 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+
+const html=readFileSync(new URL('../osrs/max-hit/index.html',import.meta.url),'utf8');
+test('setup contains the compact preset dropdown and combat stats without the redundant heading',()=>{
+ assert.doesNotMatch(html,/<header\b/);
+ assert.match(html,/<select id="preset-select" aria-label="Load preset"[^>]*><option value="">Load preset<\/option>/);
+ assert.doesNotMatch(html,/id="load-preset"/);
+ const setup=html.slice(html.indexOf('class="panel setup-panel"'),html.indexOf('class="panel equipment"'));
+ assert.match(setup,/id="styles"[^>]*><\/div><div id="matchup"/);
+ assert.equal([...html.matchAll(/id="matchup"/g)].length,1);
+ assert.match(setup,/<form id="preset-form"[^>]*hidden>[\s\S]*id="delete-preset"/);
+});
+
+// Exercise the event handlers without external browser dependencies.
+class Element{
+ constructor(){this.hidden=false;this.value='';this.style={};this.classList={add(){}};this.dataset={};this.children=[];this.validity={valid:true};this.textContent='';}
+ replaceChildren(...c){this.children=c;}
+ append(...c){this.children.push(...c);}
+ setAttribute(k,v){this[k]=v;}
+ removeAttribute(k){delete this[k];}
+ matches(){return false;}
+ contains(){return false;}
+ get lastChild(){return this.children.at(-1);}
+ getBoundingClientRect(){return {left:20,right:100,top:25,bottom:45,width:80,height:20};}
+ addEventListener(k,f){this[k]=f;}
+ focus(){}
+}
+
+test('selecting a preset loads it immediately, can reload it, and deletion stays in the save panel',async()=>{
+ const nodes=new Map([...html.matchAll(/id="([^"\s]+)"/g)].map(m=>[m[1],new Element()]));
+ const $=id=>nodes.get(id),modes=['melee','ranged','magic'].map(mode=>Object.assign(new Element(),{dataset:{mode}}));
+ const worlds=['all','f2p','members'].map(world=>Object.assign(new Element(),{dataset:{world}}));
+ const storage=new Map([['osrs-weapon-comparison-v2',JSON.stringify({mode:'melee',setups:{melee:{level:80,attack:75,defence:65}},filters:{melee:{world:'f2p'}}})]]);
+ globalThis.localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)};
+ globalThis.window={addEventListener(){},innerWidth:1000,innerHeight:800};
+ globalThis.document={addEventListener(){},getElementById:$,createElement:()=>new Element(),querySelector:()=>new Element(),querySelectorAll:s=>s==='[data-mode]'?modes:s==='[data-world]'?worlds:[]};
+ for(const id of ['preset-form','set-bonus-popup','item-tooltip'])$(id).hidden=true;
+ await import('../osrs/max-hit/max-hit-ui.mjs');
+ const selector=$('preset-select');
+ assert.equal(selector.disabled,true);assert.equal(selector.children[0].textContent,'Load preset');
+ assert.equal(worlds[0]['aria-pressed'],'true');assert.equal($('matchup').children.length,2);
+ const original=$('loadout-result').textContent;
+ $('save-preset').onclick();$('preset-name').value='Melee smoke';$('preset-form').onsubmit({preventDefault(){}});
+ assert.equal(selector.disabled,false);assert.equal(selector.value,'');assert.equal($('preset-form').hidden,true);
+ const id=selector.children[1].value;
+ modes[1].onclick();assert.equal(modes[1]['aria-pressed'],'true');
+ selector.value=id;selector.onchange();assert.equal(modes[0]['aria-pressed'],'true');
+ assert.equal($('loadout-result').textContent,original);assert.equal(selector.value,'');
+ $('reset').onclick();assert.notEqual($('loadout-result').textContent,original);
+ selector.value=id;selector.onchange();assert.equal($('loadout-result').textContent,original);
+ // The saved preset can still be managed without a permanent separate Delete control.
+ $('save-preset').onclick();assert.equal($('preset-manage').hidden,false);
+ $('preset-delete-select').value=id;$('preset-delete-select').onchange();assert.equal($('delete-preset').disabled,false);
+ $('delete-preset').onclick();assert.equal(selector.disabled,true);
+ assert.equal($('preset-manage').hidden,true);assert.equal($('loadout-result').textContent,original);
+ assert.deepEqual(JSON.parse(storage.get('osrs-max-hit-presets-v1')),[]);
+});
