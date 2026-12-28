@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>POH Tablets | KebabServer</title><link rel="stylesheet" href="../css/styles.css?v=25"><style>
+.filters.tablet-filters{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+.tablet-unlocks{display:flex;flex-wrap:wrap;gap:8px 18px;margin:8px 0}
+.tablet-table th:nth-child(2),.tablet-table td:nth-child(2),.tablet-table th:nth-child(3),.tablet-table td:nth-child(3){text-align:left}
+.tablet-table td:first-child{max-width:none;overflow:visible}
+.tablet-table td.recipe-cell{white-space:normal;min-width:190px;max-width:260px}
+.tablet-table tr.locked td{color:var(--muted)}
+.tablet-table .requirement{display:block;color:var(--muted);font-size:10px}
+.tablet-metrics{grid-template-columns:repeat(3,minmax(0,1fr));margin:6px 0}
+.tablet-metrics .panel{min-width:0}
+.tablet-metrics strong{font-size:17px;margin-top:3px;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:720px){.filters.tablet-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.filters.tablet-filters label:first-child{grid-column:auto}.tablet-metrics{grid-template-columns:1fr}}
+</style><script type="module" src="tablets-ui.mjs?v=1"></script></head>
+<body><main class="shell">
+<nav><a href="../../">KebabServer / Games</a><a href="../">GE Scanner</a><a href="../enchanting/">Amulet Enchanting</a><a href="../decanting/">Potion Decanting</a><a href="../tanning/">Dragonhide Tanning</a><a href="./" aria-current="page">POH Tablets</a><a href="../quests/">Quests</a><a href="../transportation/">Transportation</a><a href="../combat/">Combat Calculator</a><a href="../max-hit/">Max Hit Calculator</a></nav>
+<header><h1>POH <span class="gold">Tablets</span></h1><p class="muted">Compare magic tablets you can make at a player-owned house lectern using live Grand Exchange prices.</p></header>
+<section class="panel market trading">
+<div class="toolbar"><div><h2>Tablet crafting opportunities</h2><p id="status" role="status">Loading market data…</p></div><div class="refresh-controls"><button id="refresh" type="button" title="15-second minimum cooldown">Refresh</button><span id="refresh-age" class="muted refresh-age">Not refreshed yet</span><label class="refresh-interval">Auto-refresh<select id="refresh-interval" aria-label="Automatic price refresh interval"><option value="15">15 sec</option><option value="30" selected>30 sec</option><option value="60">1 min</option><option value="120">2 min</option><option value="300">5 min</option><option value="0">Manual only</option></select></label></div></div>
+<div class="filters tablet-filters">
+<label>POH lectern<select id="lectern"></select></label>
+<label>Magic level<input id="level" type="number" min="1" max="99" step="1" value="99"></label>
+<label>Elemental staff<select id="staff"><option value="matching">Matching staff per recipe</option><option value="none">None</option><option value="air">Air</option><option value="water">Water</option><option value="earth">Earth</option><option value="fire">Fire</option><option value="dust">Dust (air + earth)</option><option value="mist">Mist (air + water)</option><option value="smoke">Smoke (air + fire)</option><option value="mud">Mud (water + earth)</option><option value="steam">Steam (water + fire)</option><option value="lava">Lava (earth + fire)</option></select></label>
+<label>Tablet type<select id="kind"><option value="all">All tablets</option><option value="Teleport">Teleport / boat</option><option value="Enchant">Enchanting</option><option value="Bones">Bones to food</option></select></label>
+<label>Buy materials<select id="buy"><option value="high">Instant-buy</option><option value="low">Slow buy</option></select></label>
+<label>Sell tablets<select id="sell"><option value="low">Instant-sell</option><option value="high">Slow sell</option></select></label>
+<label>Tablets / hour<input id="rate" type="number" min="1" max="1500" step="1" value="1000"></label>
+<label>Budget (GP)<input id="budget" type="number" min="0" max="1000000000000" step="1" value="1000000"></label>
+</div>
+<details class="advanced-filters"><summary>Unlocks &amp; advanced filters</summary>
+<div id="unlocks" class="tablet-unlocks"></div>
+<div class="filters tablet-filters">
+<label>Extra cost / tablet (GP)<input id="extra" type="number" min="0" max="1000000" step="1" value="5" title="Phials un-notes soft clay for 5 GP each. Set 0 if using another method."></label>
+<label>Max. price age (min)<input id="max-age" type="number" min="1" max="1440" step="1" value="60"></label>
+<label>Min. selected sell volume / hour<input id="min-volume" type="number" min="0" max="1000000000" step="1" value="0"></label>
+<div><label class="inline-label"><input id="positive" type="checkbox"> Profitable only</label><label class="inline-label"><input id="available" type="checkbox"> Craftable only</label><label class="inline-label"><input id="show-volume" type="checkbox" checked> Show hourly volume</label></div>
+</div></details>
+<p class="note">Select the lectern you actually have. Construction levels shown are build requirements. Matching staff assumes you own and switch to the correct elemental or combination staff for each recipe; soft clay, law, cosmic and nature runes are always paid for. Extra cost defaults to Phials’ 5 GP per clay. Tick completed quest/unlocks above to include those recipes in the recommendations.</p>
+<div class="metrics tablet-metrics" aria-label="Top available recipes"><article class="panel"><span class="muted">Best profit / tablet</span><strong id="best-profit">—</strong><span id="best-profit-detail" class="muted"></span></article><article class="panel"><span class="muted">Best volume-capped GP/h</span><strong id="best-market">—</strong><span id="best-market-detail" class="muted"></span></article><article class="panel"><span class="muted">Best Magic XP/h</span><strong id="best-xp">—</strong><span id="best-xp-detail" class="muted"></span></article></div>
+<div class="results-bar"><p id="count" class="muted"></p><span id="ranking" class="muted">Net / tablet ↓</span></div>
+<p id="volume-status" class="note" role="status">Loading hourly volume…</p>
+<p id="copy-status" class="copy-status muted" role="status">Click a tablet name to copy it.</p>
+<div class="table-wrap tablet-table" tabindex="0" aria-label="POH tablet crafting opportunities"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div>
+<p class="note">Net profit = sale price − GE tax − soft clay − runes − extra cost. Established standard teleport tablets are tax-exempt; other tablets use the 2% fee (rounded down). A dash indicates missing or stale data, not a free material or zero price.</p>
+<p class="note">GP/h and XP/h assume your selected crafting speed; volume-capped GP/h also limits output to the smaller of recent selected-side material and tablet trades. This is a market ceiling, not a guaranteed sale or a prediction of your share of the market. Budget batch quantities account for all paid ingredients’ listed four-hour GE buy limits and active manual limit markers (not existing stock or partial purchases).</p>
+<p class="note">Members only. Covers standard POH study lecterns; tablets made at the Ancient, Lunar or Arceuus lecterns elsewhere are excluded. Quest or unlock requirements shown are a conservative checklist; boat tablets can be made without building a boat’s teleport focus.</p>
+</section>
+<footer>Sources: <a href="https://oldschool.runescape.wiki/w/Magic_tablet">Magic tablets</a> · <a href="https://oldschool.runescape.wiki/w/Soft_clay">Recipes</a> · <a href="https://oldschool.runescape.wiki/w/Study">POH lecterns</a> · <a href="https://oldschool.runescape.wiki/w/Grand_Exchange#Exempt_from_tax">GE tax exemptions</a> · <a href="https://oldschool.runescape.wiki/w/RuneScape:Real-time_Prices">OSRS Wiki prices</a> · <span id="refresh-description">Refreshes every 30 seconds while visible</span> · Browser only</footer>
+</main></body></html>
