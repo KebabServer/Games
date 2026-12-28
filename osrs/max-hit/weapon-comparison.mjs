@@ -1,6 +1,7 @@
-import {againstEnemy,hitChance,enemyFor} from './accuracy.mjs?v=8';
-import {CATALOG,AMMO,AMMO_GROUPS} from './weapon-catalog.mjs?v=8';
-import {DEFAULTS,calculate,spellById,boostedLevel} from './max-hit-model.mjs?v=8';
+import {crystalBow} from './set-bonuses.mjs?v=9';
+import {againstEnemy,hitChance,enemyFor} from './accuracy.mjs?v=9';
+import {CATALOG,AMMO,AMMO_GROUPS} from './weapon-catalog.mjs?v=9';
+import {DEFAULTS,calculate,spellById,boostedLevel} from './max-hit-model.mjs?v=9';
 export {CATALOG};
 const low=/^(bronze|iron|steel|black|white|mithril|adamant|blurite|oak|willow|maple|training|wooden|ironwood|camphor)\b/i;
 const maxreq=w=>Math.max(0,...Object.values(w.req).filter(Number.isFinite));
@@ -147,7 +148,7 @@ export function compareWeapon(w,mode,s){
    conditional('Damage uses melee Strength and melee gear bonus; Ranged skill is required to equip.');
   }else baseResult=calculate(mode,cfg);
   max=baseResult.max+(bone?10:0);
-  if(s.crystal&&/crystal bow|faerdhinen/.test(n)&&!/basic|attuned|perfected/.test(n))max=Math.floor(max*1.15);
+  if(crystalBow(w))max=Math.floor(max*(100+(s.crystalDamage??(s.crystal?15:0)))/100);
   if(s.dragons&&/dragon hunter crossbow/.test(n))max=Math.floor(max*1.25);
   parts=[max];avg=average(max);
   if(/dark bow/.test(n)){parts=[max,max];avg=2*average(max);}

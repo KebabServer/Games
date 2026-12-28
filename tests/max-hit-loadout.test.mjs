@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {slots,rankSlot,equipped,withGear} from '../osrs/max-hit/loadout.mjs';
+import {slotsFor,rankSlot,equipped,withGear,previewSetBonuses} from '../osrs/max-hit/loadout.mjs';
 import {compareWeapon,COMPARE_DEFAULTS} from '../osrs/max-hit/weapon-comparison.mjs';
 
 function damage(mode,setup){
@@ -11,7 +11,7 @@ for(const mode of Object.keys(COMPARE_DEFAULTS)){
   test(mode+' ranks every slot by the actual change after swapping',()=>{
     const setup={...COMPARE_DEFAULTS[mode],level:99,enemy:"ogress",items:{neck:1725}};
     const current=damage(mode,setup);
-    for(const slot of Object.keys(slots)){
+    for(const [slot] of slotsFor(mode)){
       const list=rankSlot(mode,setup,slot);
       if(slot==='shield' && equipped(mode,setup).items.weapon.two){
         assert.equal(list.length,0);
@@ -223,4 +223,48 @@ test('every normal non-rat ranged weapon has a damage calculation',()=>{
  const s={...COMPARE_DEFAULTS.ranged,level:99,attack:99,enemy:'rat'};
  for(const w of CATALOG.filter(w=>!w.restricted&&w.modes.includes('ranged')))
   assert.ok(Number.isFinite(compareWeapon(w,'ranged',s).dps),w.name);
+});
+
+test('melee has no selectable ammo slot, including migrated setups',()=>{
+ const s=cleanSetup('melee',{items:{weapon:1333,ammo:20235}});
+ assert.equal(slotsFor('melee').length,10);
+ assert.ok(slotsFor('ranged').some(([slot])=>slot==='ammo'));
+ assert.ok(slotsFor('magic').some(([slot])=>slot==='ammo'));
+ assert.equal(equipped('melee',s).items.ammo.id,0);
+ assert.deepEqual(rankSlot('melee',s,'ammo'),[]);
+ // A salamander still has its automatic fuel even without a visible ammo panel.
+ assert.equal(equipped('melee',{...s,items:{weapon:10148}}).items.ammo.id,10145);
+});
+test('set comparisons isolate the effect without mutating the equipped loadout',()=>{
+ const s=cleanSetup('ranged',{level:99,defence:99,enemy:'ogress',items:{weapon:25865}});
+ const previous=JSON.stringify(s);
+ const rows=previewSetBonuses('ranged',s),crystal=rows.find(r=>r.id==='crystal');
+ const full={...s,items:{...s.items,head:23971,body:23975,legs:23979}};
+ const {items}=equipped('ranged',full);
+ const on=withGear('ranged',full,items),off=withGear('ranged',full,items,{withoutSetBonuses:true});
+ assert.equal(on.crystalAccuracy,30);assert.equal(on.crystalDamage,15);
+ assert.equal(off.crystalAccuracy,0);assert.equal(off.crystalDamage,0);
+ const expected=compareWeapon(items.weapon,'ranged',on).dps-compareWeapon(items.weapon,'ranged',off).dps;
+ assert.ok(expected>0);assert.equal(crystal.passiveDelta,expected);
+ assert.equal(crystal.loadoutDelta,evaluateLoadout('ranged',full).dps-evaluateLoadout('ranged',s).dps);
+ assert.equal(rows.find(r=>r.id==='eclipse').passiveDelta,null);
+ assert.equal(JSON.stringify(s),previous);
+});
+test('crystal individual pieces contribute the correct fractions only with crystal weapons',()=>{
+ const s=cleanSetup('ranged',{level:99,defence:99,enemy:'ogress',items:{weapon:25865,body:23975}});
+ const {items}=equipped('ranged',s),on=withGear('ranged',s,items),off=withGear('ranged',s,items,{withoutSetBonuses:true});
+ assert.equal(on.crystalAccuracy,15);assert.equal(on.crystalDamage,7.5);
+ const a=compareWeapon(items.weapon,'ranged',on),b=compareWeapon(items.weapon,'ranged',off);
+ assert.equal(a.max,Math.floor(b.max*107.5/100));assert.ok(a.chance>b.chance);
+ const ordinary={...s,items:{...s.items,weapon:861}},i=equipped('ranged',ordinary).items;
+ assert.equal(compareWeapon(i.weapon,'ranged',withGear('ranged',ordinary,i)).dps,compareWeapon(i.weapon,'ranged',withGear('ranged',ordinary,i,{withoutSetBonuses:true})).dps);
+});
+test('regular Void mage provides accuracy and elite Void adds damage',()=>{
+ const s=cleanSetup('magic',{level:99,enemy:'ogress',items:{weapon:1387,head:11663,body:8839,legs:8840,hands:8842}});
+ const {items}=equipped('magic',s),on=withGear('magic',s,items),off=withGear('magic',s,items,{withoutSetBonuses:true});
+ assert.equal(on.voidAccuracy,true);assert.equal(on.void,false);
+ const a=compareWeapon(items.weapon,'magic',on),b=compareWeapon(items.weapon,'magic',off);
+ assert.equal(a.max,b.max);assert.ok(a.chance>b.chance);
+ const elite={...s,items:{...s.items,body:13072,legs:13073}};
+ assert.equal(withGear('magic',elite,equipped('magic',elite).items).void,true);
 });

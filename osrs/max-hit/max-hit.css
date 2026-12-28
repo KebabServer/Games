@@ -97,3 +97,25 @@
 @media(max-width:1050px){.setup-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.setup-basics{grid-column:1/-1}}
 @media(max-width:520px){.setup-grid{gap:6px}.control-list{padding:5px}.hit-shell .control-list .swap{grid-template-columns:1fr auto;gap:2px}.hit-shell .control-list .swap-name{grid-column:1/-1}.hit-field.compact-select{min-width:120px}.setup-basics select{max-width:100%}}
 @media(max-height:650px){#item-tooltip{padding:6px}.tooltip-stats td,.tooltip-stats th{padding:0 3px;font-size:10px}.tooltip-title{font-size:12px}#item-tooltip .note{margin:3px 0}}
+
+/* Named loadouts and contextual set comparisons. */
+.preset-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.preset-bar label{font-size:11px;font-weight:600;color:#a6b3c2;white-space:nowrap;margin:0}
+.preset-bar select,.preset-bar input{box-sizing:border-box;min-width:0;height:32px;padding:4px 7px;font-size:12px;background:#0d131b;color:#e6edf3;border:1px solid #485461;border-radius:6px}
+#preset-select{width:min(230px,100%);flex:0 1 230px}
+.preset-form{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.preset-form input{width:min(170px,100%)}
+.preset-bar button:disabled{opacity:.45;cursor:default}
+#preset-status{margin:0;flex-basis:100%}
+#preset-status:empty{display:none}
+.equipment-heading-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:10px;max-width:100%}
+.set-bonus-anchor{position:relative}
+.set-bonus-popup{position:fixed;top:0;left:0;z-index:1100;box-sizing:border-box;width:min(410px,calc(100vw - 28px));max-height:min(65vh,480px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:12px;background:#151e29;border:1px solid #677686;border-radius:8px;box-shadow:0 8px 26px #000b;font-size:12px;line-height:1.45}
+.set-bonus-popup>.note{margin:6px 0 9px}
+.set-bonus-row{border-top:1px solid #35404b;padding:8px 0 4px}
+.set-bonus-row>strong{font-size:13px;color:#ffe5a7}
+.set-bonus-row p{margin:4px 0;line-height:1.4}
+.set-bonus-metrics{display:flex;gap:4px 10px;flex-wrap:wrap;font-size:11px;font-weight:650;font-variant-numeric:tabular-nums}
+@media(max-width:680px){.equipment-heading-actions{justify-content:space-between;width:100%}.set-bonus-popup{max-height:55vh}.preset-form{flex-basis:100%}}
+
+.set-bonus-current{color:#d5c18b;font-size:12px;margin:6px 0;font-weight:600}

@@ -1,27 +1,27 @@
-import {choicesFor,cleanSetup,rankControl,prayerLevels} from './setup-controls.mjs?v=8';
-import {itemStats,statNames} from './item-stats.mjs?v=8';
-import {priceFor,refreshPrices} from './item-prices.mjs?v=8';
-import {enemies,enemyFor,againstEnemy,attackRolls,incomingRolls} from './accuracy.mjs?v=8';
-import {slots,equipped,withGear,rankSlot,evaluateLoadout} from './loadout.mjs?v=8';
-import {MODES,SPELLS,sanitize} from './max-hit-model.mjs?v=8';
-import {COMPARE_DEFAULTS,compareWeapon,requirementText,weaponEligible} from './weapon-comparison.mjs?v=8';
+import {choicesFor,cleanSetup,rankControl,prayerLevels} from './setup-controls.mjs?v=9';
+import {itemStats,statNames} from './item-stats.mjs?v=9';
+import {priceFor,refreshPrices} from './item-prices.mjs?v=9';
+import {enemies,enemyFor,againstEnemy,attackRolls,incomingRolls} from './accuracy.mjs?v=9';
+import {slotsFor,equipped,withGear,rankSlot,evaluateLoadout,previewSetBonuses,currentSetBonus} from './loadout.mjs?v=9';
+import {MODES,SPELLS,sanitize} from './max-hit-model.mjs?v=9';
+import {COMPARE_DEFAULTS,compareWeapon,requirementText,weaponEligible} from './weapon-comparison.mjs?v=9';
+import {defaultFilters,loadPresets,writePresets,makePreset,restorePreset} from './presets.mjs?v=9';
 const $=id=>document.getElementById(id);
 const make=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
 const storageKey='osrs-weapon-comparison-v2',names={melee:'Melee',ranged:'Ranged',magic:'Magic'};
 let mode='melee',setups=Object.fromEntries(MODES.map(m=>[m,cleanSetup(m)]));
-const defaultFilters=()=>({world:'all',usable:false,restricted:false});
 let filters=Object.fromEntries(MODES.map(m=>[m,defaultFilters()]));
 try{
  const saved=JSON.parse(localStorage.getItem(storageKey)||'null');
  if(saved){
   if(MODES.includes(saved.mode))mode=saved.mode;
-  for(const m of MODES){setups[m]=cleanSetup(m,saved.setups?.[m]);filters[m]={...defaultFilters(),...saved.filters?.[m]};}
+  for(const m of MODES){setups[m]=cleanSetup(m,saved.setups?.[m]);filters[m]=defaultFilters(saved.filters?.[m]);}
  }else{
   const prev=JSON.parse(localStorage.getItem('osrs-max-hit-calculator-v1')||'null');
   if(prev){if(MODES.includes(prev.mode))mode=prev.mode;for(const m of MODES){const old=sanitize(m,prev.setups?.[m]);setups[m]=cleanSetup(m,old);}}
  }
 }catch{}
-function save(){try{localStorage.setItem(storageKey,JSON.stringify({mode,setups,filters}));$('storage-status').textContent='Each style and its filters are saved in this browser.'}catch{$('storage-status').textContent='Browser storage unavailable. Settings are temporary.'}}
+function save(){try{localStorage.setItem(storageKey,JSON.stringify({mode,setups,filters}));$('storage-status').textContent='Each style is saved in this browser. Availability defaults to All.'}catch{$('storage-status').textContent='Browser storage unavailable. Settings are temporary.'}}
 const num=(key,label,min,max,help='',step=1)=>({key,label,min,max,step,help,type:'number'});
 const sel=(key,label,options,help='',wide=false)=>({key,label,options,help,wide,type:'select'});
 function fieldsFor(m,s){
@@ -207,6 +207,87 @@ function attachTooltip(btn,row,selected,slot,current,items){
  btn.addEventListener('blur',hideTooltip);
 }
 
+// Named presets are independent of the automatically remembered per-tab setups.
+let presets=[];
+const presetSelect=$('preset-select'),presetForm=$('preset-form');
+const presetStatus=msg=>{$('preset-status').textContent=msg};
+try{presets=loadPresets(localStorage)}catch{}
+function drawPresets(selected=presetSelect.value){
+ const placeholder=make('option',presets.length?'Choose a preset':'No saved presets');placeholder.value='';
+ presetSelect.replaceChildren(placeholder,...presets.map(p=>{const option=make('option',p.name+' · '+names[p.mode]);option.value=p.id;return option}));
+ presetSelect.value=presets.some(p=>p.id===selected)?selected:'';
+ syncPresetButtons();
+}
+function syncPresetButtons(){
+ const selected=presets.some(p=>p.id===presetSelect.value);
+ $('load-preset').disabled=!selected;$('delete-preset').disabled=!selected;
+}
+function closePresetForm(){presetForm.hidden=true;$('save-preset').setAttribute('aria-expanded','false');}
+$('save-preset').onclick=()=>{
+ if(!presetForm.hidden){closePresetForm();return;}
+ presetForm.hidden=false;$('save-preset').setAttribute('aria-expanded','true');
+ $('preset-name').value='';presetStatus('');$('preset-name').focus();
+};
+$('cancel-preset').onclick=()=>{closePresetForm();$('save-preset').focus()};
+presetForm.onsubmit=e=>{
+ e.preventDefault();
+ try{
+  const p=makePreset(mode,$('preset-name').value,setups[mode],presets);
+  const next=[...presets,p];writePresets(localStorage,next);presets=next;
+  closePresetForm();drawPresets(p.id);presetStatus('Saved “'+p.name+'” to this browser.');$('save-preset').focus();
+ }catch(error){presetStatus(error?.message||'Could not save this preset.');}
+};
+presetSelect.onchange=syncPresetButtons;
+$('load-preset').onclick=()=>{
+ const p=presets.find(p=>p.id===presetSelect.value);if(!p)return;
+ try{setups[p.mode]=restorePreset(p);filters[p.mode]=defaultFilters();slotQueries[p.mode]={};closePresetForm();switchMode(p.mode);presetStatus('Loaded “'+p.name+'”.');}catch{presetStatus('Could not load this preset.');}
+};
+$('delete-preset').onclick=()=>{
+ const p=presets.find(p=>p.id===presetSelect.value);if(!p)return;
+ try{const next=presets.filter(item=>item.id!==p.id);writePresets(localStorage,next);presets=next;drawPresets('');presetStatus('Deleted “'+p.name+'”. The equipped loadout is unchanged.');}catch{presetStatus('Could not delete the preset.');}
+};
+drawPresets('');
+
+// The popup is hoverable and can be pinned with a click, including on touch screens.
+const setAnchor=$('set-bonus-anchor'),setButton=$('set-bonus-button'),setPopup=$('set-bonus-popup');
+let setPinned=false;
+function drawSetBonuses(){
+ const title=make('strong','Set bonuses','tooltip-title');
+ const note=make('p','Bonus DPS isolates the passive on the full set. Full-set DPS includes the equipment swap; all other skills, gear and enemy settings stay the same.','note');
+ const active=currentSetBonus(mode,setups[mode]);
+ const summary=make('p',active.effects.length?'Current: '+active.effects.join(' · ')+' · '+(active.delta==null?'DPS unavailable':deltaText(active.delta)+' DPS'):'No modeled set bonus is active.','set-bonus-current');
+ setPopup.replaceChildren(title,summary,note);
+ for(const row of previewSetBonuses(mode,setups[mode])){
+  const card=make('div',null,'set-bonus-row');
+  card.append(make('strong',row.name),make('p',row.description));
+  if(row.modeled){
+   const metrics=make('div',null,'set-bonus-metrics');
+   const passive=make('span','Bonus: '+(row.passiveDelta==null?'—':deltaText(row.passiveDelta)+' DPS'),tone(row.passiveDelta));
+   const full=make('span',row.result.dps==null?'Full set: unavailable':'Full set: '+row.result.dps.toFixed(3)+' DPS ('+deltaText(row.loadoutDelta)+')',tone(row.loadoutDelta));
+   metrics.append(passive,full);card.append(metrics,make('span','With '+row.weapon+(row.eligible?'':' · some skill requirements unmet'),'note'));
+  }else card.append(make('span','Effect not simulated in DPS rankings.','note'));
+  setPopup.append(card);
+ }
+}
+function positionSetBonuses(){
+ if(setPopup.hidden)return;
+ const r=setButton.getBoundingClientRect();
+ if(r.bottom<0||r.top>window.innerHeight){closeSetBonuses();return;}
+ const below=window.innerHeight-r.bottom-8,above=r.top-8;
+ const down=below>=250||below>=above;
+ setPopup.style.maxHeight=Math.max(80,Math.min(480,window.innerHeight*.65,down?below:above))+'px';
+ const box=setPopup.getBoundingClientRect();
+ setPopup.style.left=Math.max(8,Math.min(r.right-box.width,window.innerWidth-box.width-8))+'px';
+ setPopup.style.top=Math.max(8,down?r.bottom:r.top-box.height)+'px';
+}
+function openSetBonuses(){hideTooltip();if(setPopup.hidden)drawSetBonuses();setPopup.hidden=false;setButton.setAttribute('aria-expanded','true');positionSetBonuses();}
+function closeSetBonuses(){setPinned=false;setPopup.hidden=true;setButton.setAttribute('aria-expanded','false');}
+setAnchor.addEventListener('pointerenter',openSetBonuses);
+setAnchor.addEventListener('pointerleave',()=>{if(!setPinned&&document.activeElement!==setButton)closeSetBonuses()});
+setButton.addEventListener('focus',openSetBonuses);
+setButton.addEventListener('blur',()=>{if(!setPinned&&!setAnchor.matches(':hover'))closeSetBonuses()});
+setButton.onclick=()=>{if(setPinned)closeSetBonuses();else{setPinned=true;openSetBonuses()}};
+document.addEventListener('pointerdown',e=>{if(setPinned&&!setAnchor.contains(e.target))closeSetBonuses()});
 const slotQueries=Object.fromEntries(MODES.map(m=>[m,{}]));
 function slotList(slot,label,items){
  const card=make('section',null,'slot-list');
@@ -277,7 +358,8 @@ function drawEquipment(s,items){
  if(current.dps==null)outgoing.chance=null;
  const incoming=incomingRolls(items,s,current.style);
  $('matchup').replaceChildren(combatSide('Player',outgoing,incoming),combatSide(enemyFor(s).name,incoming,outgoing));
- $('slots').replaceChildren(...Object.entries(slots).map(([slot,label])=>slotList(slot,label,items)));
+ $('slots').replaceChildren(...slotsFor(mode).map(([slot,label])=>slotList(slot,label,items)));
+ if(!$('set-bonus-popup').hidden){drawSetBonuses();positionSetBonuses();}
 }
 function render(){
  hideTooltip();
@@ -289,7 +371,7 @@ function render(){
  drawEquipment(s,items);
 }
 function switchMode(next){
- mode=next;$('validation').hidden=true;
+ mode=next;closeSetBonuses();$('validation').hidden=true;
  for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
  for(const b of document.querySelectorAll('[data-world]'))b.setAttribute('aria-pressed',String(b.dataset.world===filters[mode].world));
  for(const [id,key] of [['usable-only','usable'],['restricted','restricted']])$(id).setAttribute('aria-pressed',String(!!filters[mode][key]));
@@ -299,14 +381,14 @@ for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>switchMode
 for(const b of document.querySelectorAll('[data-world]'))b.onclick=()=>{filters[mode].world=b.dataset.world;switchMode(mode)};
 for(const [id,key] of [['usable-only','usable'],['restricted','restricted']])$(id).onclick=()=>{filters[mode][key]=!filters[mode][key];switchMode(mode)};
 $('reset').onclick=()=>{slotQueries[mode]={};setups[mode]=cleanSetup(mode);filters[mode]=defaultFilters();switchMode(mode)};
-$('mage-preset').onclick=()=>{slotQueries.magic={};setups.magic=cleanSetup('magic');filters.magic={...defaultFilters(),world:'f2p'};switchMode('magic')};
+$('mage-preset').onclick=()=>{slotQueries.magic={};setups.magic=cleanSetup('magic');filters.magic=defaultFilters();switchMode('magic')};
 $('import-levels').onclick=()=>{
  try{const saved=JSON.parse(localStorage.getItem('osrs-combat-calculator-v1')||'null')?.levels;if(!saved){$('storage-status').textContent='No saved Combat Calculator levels found.';return}
  for(const m of MODES){const key=m==='melee'?'strength':m;const s=setups[m];for(const k of ['attack','strength','ranged','magic','defence'])if(Number.isInteger(saved[k])&&saved[k]>=1&&saved[k]<=99)s[k]=saved[k];if(Number.isInteger(saved[key]))s.level=saved[key]}
  switchMode(mode);$('storage-status').textContent='Imported saved combat levels into all three styles.';
  }catch{$('storage-status').textContent='Could not read the saved Combat Calculator levels.'}
 };
-window.addEventListener('scroll',hideTooltip,true);
-window.addEventListener('resize',hideTooltip);
-document.addEventListener('keydown',e=>{if(e.key==='Escape')hideTooltip()});
+window.addEventListener('scroll',()=>{hideTooltip();positionSetBonuses()},true);
+window.addEventListener('resize',()=>{hideTooltip();positionSetBonuses()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){hideTooltip();closeSetBonuses();closePresetForm()}});
 switchMode(mode);

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
 <title>Max Hit &amp; DPS Calculator | KebabServer</title>
-<link rel="stylesheet" href="../css/styles.css?v=25"><link rel="stylesheet" href="max-hit.css?v=6">
-<script type="module" src="max-hit-ui.mjs?v=8"></script>
+<link rel="stylesheet" href="../css/styles.css?v=25"><link rel="stylesheet" href="max-hit.css?v=9">
+<script type="module" src="max-hit-ui.mjs?v=9"></script>
 </head>
 <body><main class="shell hit-shell">
 <nav><a href="../../">KebabServer / Games</a><a href="../">GE Scanner</a><a href="../enchanting/">Amulet Enchanting</a><a href="../decanting/">Potion Decanting</a><a href="../tanning/">Dragonhide Tanning</a><a href="../quests/">Quests</a><a href="../transportation/">Transportation</a><a href="../combat/">Combat Calculator</a><a href="./" aria-current="page">Max Hit Calculator</a></nav>
@@ -15,7 +15,13 @@
 <button type="button" data-mode="magic" aria-pressed="false"><span aria-hidden="true">✨</span> Magic</button>
 </div>
 <section class="panel setup-panel" aria-labelledby="setup-title">
-<div class="hit-panel-heading"><h2 id="setup-title">Melee setup</h2><div class="setup-actions"><button id="import-levels" type="button">Import combat levels</button><button id="mage-preset" type="button" hidden>60 Magic · F2P Fire Blast</button><button id="reset" type="button">Reset tab</button></div></div>
+<div class="hit-panel-heading"><h2 id="setup-title">Melee setup</h2><div class="setup-actions"><button id="import-levels" type="button">Import combat levels</button><button id="mage-preset" type="button" hidden>60 Magic · Fire Blast</button><button id="save-preset" type="button" aria-expanded="false" aria-controls="preset-form">Save as preset</button><button id="reset" type="button">Reset tab</button></div></div>
+<div class="preset-bar" aria-label="Saved loadout presets">
+<label for="preset-select">Saved presets</label><select id="preset-select" aria-label="Saved presets"><option value="">No saved presets</option></select>
+<button id="load-preset" type="button" disabled>Load</button><button id="delete-preset" type="button" disabled>Delete</button>
+<form id="preset-form" class="preset-form" hidden><label for="preset-name">Preset name</label><input id="preset-name" type="text" maxlength="60" required autocomplete="off" placeholder="e.g. Gemstone Crab"><button type="submit">Save</button><button id="cancel-preset" type="button">Cancel</button></form>
+<p id="preset-status" class="note" role="status" aria-live="polite"></p>
+</div>
 <div class="setup-grid">
 <div class="setup-basics"><div id="fields" class="compare-fields"></div><div id="styles"></div></div>
 <div id="potions" class="control-list"></div><div id="prayers" class="control-list"></div>
@@ -24,7 +30,7 @@
 <p id="storage-status" class="note">Each style is saved separately in this browser.</p>
 </section>
 <section class="panel equipment" aria-labelledby="equipment-title">
-<div class="hit-panel-heading"><h2 id="equipment-title">Equipment</h2><strong id="loadout-result" class="gold" aria-live="polite"></strong></div>
+<div class="hit-panel-heading"><h2 id="equipment-title">Equipment</h2><div class="equipment-heading-actions"><div id="set-bonus-anchor" class="set-bonus-anchor"><button id="set-bonus-button" type="button" aria-expanded="false" aria-controls="set-bonus-popup">Set bonuses <span aria-hidden="true">ⓘ</span></button><div id="set-bonus-popup" class="set-bonus-popup" role="region" aria-label="Set bonus comparison" hidden></div></div><strong id="loadout-result" class="gold" aria-live="polite"></strong></div></div>
 <div id="matchup" aria-label="Combat stats"></div>
 <p class="note">Choose an item to equip it. Each list shows total DPS and the change from your current gear. Incompatible ammo switches to the best allowed option.</p>
 <div class="comparison-filters">
@@ -38,6 +44,6 @@
 
 <footer class="note source-note">
 Damage formulas: <a href="https://oldschool.runescape.wiki/w/Maximum_melee_hit" target="_blank" rel="noopener">Melee</a> · <a href="https://oldschool.runescape.wiki/w/Maximum_ranged_hit" target="_blank" rel="noopener">Ranged</a> · <a href="https://oldschool.runescape.wiki/w/Maximum_magic_hit" target="_blank" rel="noopener">Magic</a> · <a href="https://oldschool.runescape.wiki/w/Damage_per_second/Melee" target="_blank" rel="noopener">DPS</a> · <a href="https://oldschool.runescape.wiki/w/Attack_speed" target="_blank" rel="noopener">Attack speed</a>.
-Enemy stats from <a href="https://github.com/weirdgloop/osrs-dps-calc/blob/main/cdn/json/monsters.json">OSRS Wiki monster data</a>. Equipment statistics from <a href="https://github.com/weirdgloop/osrs-dps-calc/blob/main/cdn/json/equipment.json" target="_blank" rel="noopener">OSRS Wiki DPS calculator data</a> (Wiki contributors, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>); equipment requirements and membership from <a href="https://github.com/RSPSApp/osrsreboxed-db" target="_blank" rel="noopener">osrsreboxed-db</a>. Uses a static data snapshot; cosmetic/equivalent variants and inactive/broken items are consolidated or excluded. Equipment skill checks do not include quests. Prices from <a href="https://prices.runescape.wiki/">OSRS Wiki real-time prices</a>, using the latest observed trade per item. Projectile compatibility includes gem-tipped, enchanted and poisoned ammunition; only base damage is ranked. Special attacks, poison, most enemy-specific passives and attack downtime are not simulated.
+Enemy stats from <a href="https://github.com/weirdgloop/osrs-dps-calc/blob/main/cdn/json/monsters.json">OSRS Wiki monster data</a>. Equipment statistics from <a href="https://github.com/weirdgloop/osrs-dps-calc/blob/main/cdn/json/equipment.json" target="_blank" rel="noopener">OSRS Wiki DPS calculator data</a> (Wiki contributors, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>); equipment requirements and membership from <a href="https://github.com/RSPSApp/osrsreboxed-db" target="_blank" rel="noopener">osrsreboxed-db</a>. Uses a static data snapshot; cosmetic/equivalent variants and inactive/broken items are consolidated or excluded. Equipment skill checks do not include quests. Prices from <a href="https://prices.runescape.wiki/">OSRS Wiki real-time prices</a>, using the latest observed trade per item. Projectile compatibility includes gem-tipped, enchanted and poisoned ammunition; only base damage is ranked. Set bonus references: <a href="https://oldschool.runescape.wiki/w/Passive_effect#Armour_sets" target="_blank" rel="noopener">OSRS Wiki passive effects</a>. Only effects with a calculated DPS preview are included; special attacks, poison, most enemy-specific passives and attack downtime are not simulated.
 </footer>
 <div id="item-tooltip" role="tooltip" hidden></div></main></body></html>

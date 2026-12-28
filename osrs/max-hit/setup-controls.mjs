@@ -1,5 +1,5 @@
-import {BOOSTS,PRAYERS,STYLES} from './max-hit-model.mjs?v=8';
-import {COMPARE_DEFAULTS} from './weapon-comparison.mjs?v=8';
+import {BOOSTS,PRAYERS,STYLES} from './max-hit-model.mjs?v=9';
+import {COMPARE_DEFAULTS} from './weapon-comparison.mjs?v=9';
 
 const boost=(level,pct,flat)=>Math.sign(pct)*Math.floor(level*Math.abs(pct)/100)+flat;
 // A single selected boost represents one potion/effect. Combined potions explicitly boost each applicable skill.
