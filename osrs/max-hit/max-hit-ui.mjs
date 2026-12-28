@@ -5,6 +5,7 @@ import {enemies,enemyFor,againstEnemy,attackRolls,incomingRolls} from './accurac
 import {slotsFor,equipped,withGear,rankSlot,evaluateLoadout,previewSetBonuses,currentSetBonus} from './loadout.mjs?v=9';
 import {MODES,SPELLS,sanitize} from './max-hit-model.mjs?v=9';
 import {COMPARE_DEFAULTS,compareWeapon,requirementText,weaponEligible} from './weapon-comparison.mjs?v=9';
+import {itemWikiUrl} from './item-links.mjs?v=11';
 import {defaultFilters,loadPresets,writePresets,makePreset,restorePreset} from './presets.mjs?v=9';
 const $=id=>document.getElementById(id);
 const make=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
@@ -160,6 +161,7 @@ function priceText(item){
  return fmt(p.value,0)+' GP ('+p.side.toLowerCase()+')'+date;
 }
 function showTooltip(anchor,row,selected,slot,current,items){
+ if(!itemMenu.hidden)return;
  hideTooltip();
  const {item,result}=row;
  const label=make('strong',item.name,'tooltip-title');
@@ -206,6 +208,39 @@ function attachTooltip(btn,row,selected,slot,current,items){
  btn.addEventListener('pointerleave',()=>{if(document.activeElement!==btn)hideTooltip()});
  btn.addEventListener('blur',hideTooltip);
 }
+
+// A single shared menu serves equipped items and every alternative in the slot lists.
+const itemMenu=$('item-context-menu'),wikiLink=$('item-wiki-link');
+let menuAnchor=null;
+function closeItemMenu(restoreFocus=false){
+ const anchor=menuAnchor;
+ itemMenu.hidden=true;menuAnchor=null;
+ if(anchor){anchor.setAttribute('aria-expanded','false');if(restoreFocus)anchor.focus({preventScroll:true});}
+}
+function openItemMenu(anchor,item,url,event,keyboard=false){
+ event.preventDefault();
+ closeItemMenu();hideTooltip();closeSetBonuses();
+ wikiLink.href=url;
+ wikiLink.setAttribute('aria-label','Open OSRS Wiki for '+item.name);
+ itemMenu.setAttribute('aria-label','Actions for '+item.name);
+ menuAnchor=anchor;anchor.setAttribute('aria-expanded','true');itemMenu.hidden=false;
+ const r=anchor.getBoundingClientRect(),box=itemMenu.getBoundingClientRect();
+ const atPointer=!keyboard&&Number.isFinite(event.clientX)&&Number.isFinite(event.clientY)&&(event.clientX!==0||event.clientY!==0);
+ const x=atPointer?event.clientX:r.left,y=atPointer?event.clientY:r.bottom;
+ itemMenu.style.left=Math.max(8,Math.min(x,window.innerWidth-box.width-8))+'px';
+ itemMenu.style.top=Math.max(8,Math.min(y,window.innerHeight-box.height-8))+'px';
+ wikiLink.focus({preventScroll:true});
+}
+function attachItemMenu(btn,item){
+ const url=itemWikiUrl(item);if(!url)return; // Empty slots and Unarmed are not items.
+ btn.setAttribute('aria-haspopup','menu');btn.setAttribute('aria-expanded','false');
+ btn.addEventListener('contextmenu',event=>openItemMenu(btn,item,url,event));
+ btn.addEventListener('keydown',event=>{
+  if(event.key==='ContextMenu'||(event.shiftKey&&event.key==='F10'))openItemMenu(btn,item,url,event,true);
+ });
+}
+wikiLink.onclick=()=>{closeItemMenu(true);hideTooltip()};
+document.addEventListener('pointerdown',event=>{if(!itemMenu.hidden&&!itemMenu.contains(event.target))closeItemMenu()});
 
 // Named presets are independent of the automatically remembered per-tab setups.
 let presets=[];
@@ -309,6 +344,7 @@ function slotList(slot,label,items){
  function itemButton(row,active){
   const btn=swapButton(row.item.name+(row.item.two?' · 2H':''),row.dps,row.delta,active,()=>equip(row.item.id));
   attachTooltip(btn,row,selected,slot,current,items);
+  attachItemMenu(btn,row.item);
   return btn;
  }
  const search=make('input'),options=make('div',null,'slot-options');
@@ -364,7 +400,7 @@ function drawEquipment(s,items){
  if(!$('set-bonus-popup').hidden){drawSetBonuses();positionSetBonuses();}
 }
 function render(){
- hideTooltip();
+ closeItemMenu();hideTooltip();
  const {items}=equipped(mode,setups[mode]);
  const s=withGear(mode,setups[mode],items);
  $('setup-title').textContent=names[mode]+' setup';$('mage-preset').hidden=mode!=='magic';
@@ -391,7 +427,10 @@ $('import-levels').onclick=()=>{
  switchMode(mode);$('storage-status').textContent='Imported saved combat levels into all three styles.';
  }catch{$('storage-status').textContent='Could not read the saved Combat Calculator levels.'}
 };
-window.addEventListener('scroll',()=>{hideTooltip();positionSetBonuses()},true);
-window.addEventListener('resize',()=>{hideTooltip();positionSetBonuses()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){hideTooltip();closeSetBonuses();closePresetForm()}});
+window.addEventListener('scroll',()=>{closeItemMenu();hideTooltip();positionSetBonuses()},true);
+window.addEventListener('resize',()=>{closeItemMenu();hideTooltip();positionSetBonuses()});
+document.addEventListener('keydown',e=>{
+ if(!itemMenu.hidden&&(e.key==='Escape'||e.key==='Tab')){closeItemMenu(true);hideTooltip();if(e.key==='Escape')e.preventDefault();return;}
+ if(e.key==='Escape'){hideTooltip();closeSetBonuses();closePresetForm()}
+});
 switchMode(mode);

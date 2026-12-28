@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
 <title>Max Hit &amp; DPS Calculator | KebabServer</title>
-<link rel="stylesheet" href="../css/styles.css?v=25"><link rel="stylesheet" href="max-hit.css?v=10">
-<script type="module" src="max-hit-ui.mjs?v=10"></script>
+<link rel="stylesheet" href="../css/styles.css?v=25"><link rel="stylesheet" href="max-hit.css?v=11">
+<script type="module" src="max-hit-ui.mjs?v=11"></script>
 </head>
 <body><main class="shell hit-shell">
 <nav><a href="../../">KebabServer / Games</a><a href="../">GE Scanner</a><a href="../enchanting/">Amulet Enchanting</a><a href="../decanting/">Potion Decanting</a><a href="../tanning/">Dragonhide Tanning</a><a href="../quests/">Quests</a><a href="../transportation/">Transportation</a><a href="../combat/">Combat Calculator</a><a href="./" aria-current="page">Max Hit Calculator</a></nav>
@@ -42,4 +42,5 @@
 Damage formulas: <a href="https://oldschool.runescape.wiki/w/Maximum_melee_hit" target="_blank" rel="noopener">Melee</a> · <a href="https://oldschool.runescape.wiki/w/Maximum_ranged_hit" target="_blank" rel="noopener">Ranged</a> · <a href="https://oldschool.runescape.wiki/w/Maximum_magic_hit" target="_blank" rel="noopener">Magic</a> · <a href="https://oldschool.runescape.wiki/w/Damage_per_second/Melee" target="_blank" rel="noopener">DPS</a> · <a href="https://oldschool.runescape.wiki/w/Attack_speed" target="_blank" rel="noopener">Attack speed</a>.
 Enemy stats from <a href="https://github.com/weirdgloop/osrs-dps-calc/blob/main/cdn/json/monsters.json">OSRS Wiki monster data</a>. Equipment statistics from <a href="https://github.com/weirdgloop/osrs-dps-calc/blob/main/cdn/json/equipment.json" target="_blank" rel="noopener">OSRS Wiki DPS calculator data</a> (Wiki contributors, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>); equipment requirements and membership from <a href="https://github.com/RSPSApp/osrsreboxed-db" target="_blank" rel="noopener">osrsreboxed-db</a>. Uses a static data snapshot; cosmetic/equivalent variants and inactive/broken items are consolidated or excluded. Equipment skill checks do not include quests. Prices from <a href="https://prices.runescape.wiki/">OSRS Wiki real-time prices</a>, using the latest observed trade per item. Projectile compatibility includes gem-tipped, enchanted and poisoned ammunition; only base damage is ranked. Set bonus references: <a href="https://oldschool.runescape.wiki/w/Passive_effect#Armour_sets" target="_blank" rel="noopener">OSRS Wiki passive effects</a>. Only effects with a calculated DPS preview are included; special attacks, poison, most enemy-specific passives and attack downtime are not simulated.
 </footer>
-<div id="item-tooltip" role="tooltip" hidden></div></main></body></html>
+<div id="item-tooltip" role="tooltip" hidden></div>
+<div id="item-context-menu" role="menu" aria-label="Item actions" hidden><a id="item-wiki-link" role="menuitem" target="_blank" rel="noopener noreferrer" tabindex="-1">Open OSRS Wiki <span aria-hidden="true">↗</span></a></div></main></body></html>

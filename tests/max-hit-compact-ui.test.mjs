@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {itemWikiUrl} from '../osrs/max-hit/item-links.mjs';
 
 const html=readFileSync(new URL('../osrs/max-hit/index.html',import.meta.url),'utf8');
 test('setup contains the compact preset dropdown and combat stats without the redundant heading',()=>{
@@ -11,6 +12,16 @@ test('setup contains the compact preset dropdown and combat stats without the re
  assert.match(setup,/id="styles"[^>]*><\/div><div id="matchup"/);
  assert.equal([...html.matchAll(/id="matchup"/g)].length,1);
  assert.match(setup,/<form id="preset-form"[^>]*hidden>[\s\S]*id="delete-preset"/);
+});
+
+test('Wiki links use stable item IDs, including charged or decorated variants',()=>{
+ const url=new URL(itemWikiUrl({id:12926,name:'Toxic blowpipe (Charged)',baseName:'Toxic blowpipe'}));
+ assert.equal(url.origin,'https://oldschool.runescape.wiki');assert.equal(url.pathname,'/w/Special:Lookup');
+ assert.equal(url.searchParams.get('type'),'item');assert.equal(url.searchParams.get('id'),'12926');
+ assert.equal(url.searchParams.get('name'),'Toxic_blowpipe');
+ assert.equal(new URL(itemWikiUrl({id:9242,name:'Ruby bolts (e)'})).searchParams.get('name'),'Ruby_bolts_(e)');
+ assert.equal(itemWikiUrl({id:0,name:'Empty'}),null);assert.equal(itemWikiUrl({id:0,name:'Unarmed'}),null);
+ assert.match(html,/<a id="item-wiki-link" role="menuitem" target="_blank" rel="noopener noreferrer"/);
 });
 
 // Exercise the event handlers without external browser dependencies.
@@ -28,20 +39,40 @@ class Element{
  focus(){}
 }
 
-test('selecting a preset loads it immediately, can reload it, and deletion stays in the save panel',async()=>{
+test('item context menu and compact preset controls preserve the loadout',async()=>{
  const nodes=new Map([...html.matchAll(/id="([^"\s]+)"/g)].map(m=>[m[1],new Element()]));
  const $=id=>nodes.get(id),modes=['melee','ranged','magic'].map(mode=>Object.assign(new Element(),{dataset:{mode}}));
  const worlds=['all','f2p','members'].map(world=>Object.assign(new Element(),{dataset:{world}}));
  const storage=new Map([['osrs-weapon-comparison-v2',JSON.stringify({mode:'melee',setups:{melee:{level:80,attack:75,defence:65}},filters:{melee:{world:'f2p'}}})]]);
  globalThis.localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)};
- globalThis.window={addEventListener(){},innerWidth:1000,innerHeight:800};
- globalThis.document={addEventListener(){},getElementById:$,createElement:()=>new Element(),querySelector:()=>new Element(),querySelectorAll:s=>s==='[data-mode]'?modes:s==='[data-world]'?worlds:[]};
- for(const id of ['preset-form','set-bonus-popup','item-tooltip'])$(id).hidden=true;
+ const documentEvents={},windowEvents={};
+ globalThis.window={addEventListener(k,f){(windowEvents[k]??=[]).push(f)},innerWidth:1000,innerHeight:800};
+ globalThis.document={addEventListener(k,f){(documentEvents[k]??=[]).push(f)},getElementById:$,createElement:()=>new Element(),querySelector:()=>new Element(),querySelectorAll:s=>s==='[data-mode]'?modes:s==='[data-world]'?worlds:[]};
+ for(const id of ['preset-form','set-bonus-popup','item-tooltip','item-context-menu'])$(id).hidden=true;
  await import('../osrs/max-hit/max-hit-ui.mjs');
  const selector=$('preset-select');
  assert.equal(selector.disabled,true);assert.equal(selector.children[0].textContent,'Load preset');
  assert.equal(worlds[0]['aria-pressed'],'true');assert.equal($('matchup').children.length,2);
  const original=$('loadout-result').textContent;
+ // Right-clicking an equipped item or alternative must reveal the correct Wiki link
+ // without equipping it, hide the hover tooltip, and stay inside the viewport.
+ const weaponCard=$('slots').children.find(e=>e.dataset.slot==='weapon');
+ const equippedButton=weaponCard.children[1],alternative=weaponCard.children[3].children[0];
+ const menu=$('item-context-menu'),link=$('item-wiki-link');
+ let prevented=false;const event={clientX:999,clientY:799,preventDefault(){prevented=true}};
+ equippedButton.contextmenu(event);assert.equal(prevented,true);assert.equal(menu.hidden,false);
+ assert.equal(equippedButton['aria-expanded'],'true');assert.equal($('item-tooltip').hidden,true);
+ assert.equal(new URL(link.href).searchParams.get('id'),'1321');assert.equal(menu.style.left,'912px');assert.equal(menu.style.top,'772px');
+ assert.equal($('loadout-result').textContent,original);
+ alternative.contextmenu(event);assert.equal(equippedButton['aria-expanded'],'false');assert.equal(alternative['aria-expanded'],'true');
+ assert.notEqual(new URL(link.href).searchParams.get('id'),'1321');assert.equal($('loadout-result').textContent,original);
+ link.onclick();assert.equal(menu.hidden,true);assert.equal(alternative['aria-expanded'],'false');
+ equippedButton.keydown({key:'F10',shiftKey:true,preventDefault(){}});assert.equal(menu.hidden,false);
+ for(const fn of documentEvents.keydown)fn({key:'Escape',preventDefault(){}});assert.equal(menu.hidden,true);
+ equippedButton.contextmenu(event);for(const fn of documentEvents.pointerdown)fn({target:new Element()});assert.equal(menu.hidden,true);
+ equippedButton.contextmenu(event);for(const fn of windowEvents.scroll)fn();assert.equal(menu.hidden,true);
+ const emptyShield=$('slots').children.find(e=>e.dataset.slot==='shield').children[1];assert.equal(emptyShield.contextmenu,undefined);
+ assert.equal($('loadout-result').textContent,original);
  $('save-preset').onclick();$('preset-name').value='Melee smoke';$('preset-form').onsubmit({preventDefault(){}});
  assert.equal(selector.disabled,false);assert.equal(selector.value,'');assert.equal($('preset-form').hidden,true);
  const id=selector.children[1].value;

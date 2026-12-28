@@ -121,3 +121,9 @@
 .set-bonus-current{color:#d5c18b;font-size:12px;margin:6px 0;font-weight:600}
 
 @media(max-width:330px){#matchup{grid-template-columns:1fr}}
+
+/* Right-click actions are separate from the item hover tooltip. */
+#item-context-menu{position:fixed;z-index:1200;box-sizing:border-box;min-width:166px;max-width:calc(100vw - 16px);padding:4px;background:#151e29;border:1px solid #677686;border-radius:6px;box-shadow:0 6px 20px #000b;font-size:12px;line-height:1.4}
+#item-context-menu a{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#e6edf3;padding:7px 8px;border-radius:3px;text-decoration:none;outline:none}
+#item-context-menu a:hover,#item-context-menu a:focus-visible{background:#293847;color:#ffe5a7}
+#item-context-menu a span{color:var(--gold)}
