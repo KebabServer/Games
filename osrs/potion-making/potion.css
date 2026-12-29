@@ -1,0 +1,25 @@
+.potion-filters{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.potion-controls{display:flex;flex-wrap:wrap;gap:12px 20px;margin:12px 0 18px}
+.control-group{display:flex;flex-direction:column;gap:6px;max-width:100%}
+.control-group>span,.potion-summary small{font-size:.82rem;color:#aaa}
+.toggle-group{display:flex;flex-wrap:wrap;gap:5px}
+.toggle-group button{font-size:.82rem;min-height:34px;padding:6px 10px}
+.toggle-group button[aria-pressed=true]{background:#d7ac54;color:#17130d;border-color:#e8c680;font-weight:700}
+.potion-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+.potion-summary>div{border:1px solid #474035;background:#1a1916;border-radius:8px;padding:12px;display:grid;gap:5px}
+.potion-summary strong{font-size:clamp(1.05rem,2vw,1.55rem);color:#e6c27a;font-variant-numeric:tabular-nums}
+.potion-table table{min-width:1320px}
+.potion-table th:first-child,.potion-table td:first-child{text-align:left;min-width:170px}
+.potion-table td:nth-child(2){min-width:160px;text-align:left}
+.potion-table td:nth-child(4){min-width:200px;text-align:left}
+.potion-table td{white-space:nowrap;vertical-align:top}
+.potion-table td .muted{display:block;font-size:.78rem;white-space:normal}
+.potion-table details{font-size:.82rem;max-width:320px;white-space:normal}
+.potion-table summary{cursor:pointer;color:#dbc382}
+.potion-table .ingredient{display:block;margin:6px 0;white-space:normal}
+.potion-table .ingredient small{display:block;color:#a6a39b}
+.potion-table .ingredient a{color:inherit}
+.potion-table .batch-details{border-top:1px solid #514a3c;padding-top:6px;margin-top:8px;line-height:1.55;color:#aaa}
+.potion-table .negative-profit{color:#f18a7f}
+.potion-table .profit{color:#8ed29b}
+@media(max-width:650px){.potion-summary{grid-template-columns:1fr}.potion-controls{gap:12px}.potion-summary>div{padding:10px}}
